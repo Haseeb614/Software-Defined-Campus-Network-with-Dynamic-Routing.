@@ -1,0 +1,33 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local configuration and credentials
+configs/local.env
+configs/ssh/
+*.pem
+*.key
+
+# Virtualization artifacts and installer media
+*.iso
+*.ova
+*.ovf
+*.vdi
+*.vmdk
+vm-artifacts/
+
+# Experiment output
+results/*
+!results/.gitkeep
+*.log
+*.pcap
+*.pcapng
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
