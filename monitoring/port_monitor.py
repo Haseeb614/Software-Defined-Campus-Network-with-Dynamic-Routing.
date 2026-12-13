@@ -1,0 +1,81 @@
+"""Per-port counter history feeding the operational graph."""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Any
+
+from controller.network_state import NetworkState
+from monitoring.congestion_detector import CongestionDetector
+from monitoring.utilization import CounterSample, calculate_utilization
+
+
+@dataclass
+class PortHistory:
+    sample: CounterSample
+    smoothed: float | None = None
+
+
+class PortMonitor:
+    def __init__(self, state: NetworkState, config: dict[str, Any]) -> None:
+        self.state = state
+        self.ewma_alpha = float(config["ewma_alpha"])
+        self.stale_seconds = float(config["telemetry_stale_seconds"])
+        self.history: dict[tuple[int, int], PortHistory] = {}
+        self.detector = CongestionDetector(
+            float(config["congestion_threshold"]),
+            float(config["severe_threshold"]),
+            float(config["recovery_threshold"]),
+            int(config["confirmation_samples"]),
+            int(config["recovery_samples"]),
+        )
+
+    def process(self, dpid: int, port: int, tx_bytes: int, timestamp: float | None = None) -> dict[str, Any] | None:
+        now = time.monotonic() if timestamp is None else timestamp
+        graph = self.state.graph_snapshot()
+        target = None
+        for source, destination, attributes in graph.out_edges(dpid, data=True):
+            if attributes.get("src_port") == port:
+                target = (source, destination, attributes)
+                break
+        if target is None:
+            return None
+        source, destination, attributes = target
+        key = (dpid, port)
+        current = CounterSample(int(tx_bytes), now)
+        prior = self.history.get(key)
+        result = calculate_utilization(
+            prior.sample if prior else None,
+            current,
+            float(attributes["bandwidth_mbps"]) * 1_000_000,
+            self.ewma_alpha,
+            prior.smoothed if prior else None,
+        )
+        self.history[key] = PortHistory(current, prior.smoothed if result is None and prior else (result.smoothed_utilization if result else None))
+        if result is None:
+            return None
+        link = self.state.update_telemetry(
+            dpid, port, result.rate_bps, result.utilization, result.smoothed_utilization, result.available_bps, now
+        )
+        if link is None:
+            return None
+        transition = self.detector.update(link, result.smoothed_utilization)
+        current_health = self.detector.links[link].state
+        self.state.set_link_health(link, current_health)
+        return {
+            "link": link,
+            "rate_bps": result.rate_bps,
+            "utilization": result.utilization,
+            "smoothed_utilization": result.smoothed_utilization,
+            "available_bps": result.available_bps,
+            "elapsed_seconds": result.elapsed_seconds,
+            "transition": transition,
+        }
+
+    def mark_stale(self, timestamp: float | None = None) -> list[tuple[int, int]]:
+        now = time.monotonic() if timestamp is None else timestamp
+        stale = self.state.mark_stale(now, self.stale_seconds)
+        for link in stale:
+            self.detector.update(link, None, stale=True)
+        return stale

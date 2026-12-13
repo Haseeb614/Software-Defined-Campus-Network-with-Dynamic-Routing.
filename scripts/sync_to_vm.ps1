@@ -21,7 +21,7 @@ $sshArgs = @(
     '-i', $IdentityFile, '-p', $Port,
     '-o', 'StrictHostKeyChecking=accept-new',
     '-o', $KnownHostsOption,
-    $Target, 'mkdir -p ~/SDN-Campus-Network/configs && chmod -R u+rwX ~/SDN-Campus-Network'
+    $Target, "mkdir -p ~/SDN-Campus-Network/configs && find ~/SDN-Campus-Network -type d -exec chmod u+rwx '{}' +"
 )
 ssh @sshArgs
 if ($LASTEXITCODE -ne 0) { throw 'Unable to create guest project directory.' }
@@ -43,6 +43,15 @@ $scpArgs = @(
 )
 scp @scpArgs
 if ($LASTEXITCODE -ne 0) { throw 'Project synchronization failed.' }
+
+$chmodArgs = @(
+    '-i', $IdentityFile, '-p', $Port,
+    '-o', 'StrictHostKeyChecking=accept-new',
+    '-o', $KnownHostsOption,
+    $Target, "chmod u+x ~/SDN-Campus-Network/scripts/*.sh"
+)
+ssh @chmodArgs
+if ($LASTEXITCODE -ne 0) { throw 'Unable to mark guest scripts executable.' }
 
 $configFiles = @(
     (Join-Path $ProjectDir 'configs\campus_network.yaml'),

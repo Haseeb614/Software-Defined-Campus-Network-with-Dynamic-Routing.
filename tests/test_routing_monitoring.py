@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+import unittest
+
+import networkx as nx
+
+from monitoring.congestion_detector import CongestionDetector
+from monitoring.utilization import CounterSample, calculate_utilization
+from routing.baseline import BaselinePolicy
+from routing.cost_model import DynamicCostConfig, dynamic_link_cost
+from routing.dynamic import DynamicPolicy
+
+
+def edge(utilization: float | None = 0.0, *, operational: bool = True) -> dict[str, object]:
+    return {
+        "operational": operational,
+        "health": "normal" if operational else "failed",
+        "delay_ms": 2.0,
+        "bandwidth_mbps": 100.0,
+        "smoothed_utilization": utilization,
+        "telemetry_stale": utilization is None,
+    }
+
+
+class RoutingTests(unittest.TestCase):
+    def test_baseline_is_deterministic_and_ignores_load(self) -> None:
+        graph = nx.DiGraph()
+        graph.add_edge(1, 2, **edge(0.99))
+        graph.add_edge(2, 4, **edge(0.99))
+        graph.add_edge(1, 3, **edge(0.0))
+        graph.add_edge(3, 4, **edge(0.0))
+        self.assertEqual(BaselinePolicy().calculate(graph, 1, 4).path, (1, 2, 4))
+
+    def test_dynamic_avoids_congestion(self) -> None:
+        graph = nx.DiGraph()
+        graph.add_edge(1, 2, **edge(0.95))
+        graph.add_edge(2, 4, **edge(0.95))
+        graph.add_edge(1, 3, **edge(0.05))
+        graph.add_edge(3, 4, **edge(0.05))
+        policy = DynamicPolicy(DynamicCostConfig())
+        self.assertEqual(policy.calculate(graph, 1, 4).path, (1, 3, 4))
+
+    def test_failed_link_excluded(self) -> None:
+        self.assertEqual(dynamic_link_cost(edge(0.0, operational=False), DynamicCostConfig()), float("inf"))
+
+    def test_unreachable(self) -> None:
+        self.assertIsNone(BaselinePolicy().calculate(nx.DiGraph([(1, 2)]), 2, 1))
+
+
+class MonitoringTests(unittest.TestCase):
+    def test_directional_utilization_and_ewma(self) -> None:
+        result = calculate_utilization(CounterSample(1000, 1.0), CounterSample(6_251_000, 2.0), 100_000_000, 0.4, 0.25)
+        self.assertAlmostEqual(result.rate_bps, 50_000_000)
+        self.assertAlmostEqual(result.utilization, 0.5)
+        self.assertAlmostEqual(result.smoothed_utilization, 0.35)
+
+    def test_counter_reset_and_invalid_elapsed_rejected(self) -> None:
+        self.assertIsNone(calculate_utilization(CounterSample(100, 2), CounterSample(50, 3), 1_000, 0.4))
+        self.assertIsNone(calculate_utilization(CounterSample(100, 2), CounterSample(200, 2), 1_000, 0.4))
+
+    def test_congestion_confirmation_and_hysteresis(self) -> None:
+        detector = CongestionDetector(confirmation_samples=3, recovery_samples=3)
+        link = (1, 2)
+        detector.update(link, 0.85)
+        detector.update(link, 0.85)
+        self.assertNotEqual(detector.links[link].state, "congested")
+        self.assertEqual(detector.update(link, 0.85), ("unknown", "congested"))
+        detector.update(link, 0.50)
+        detector.update(link, 0.50)
+        self.assertEqual(detector.links[link].state, "congested")
+        self.assertEqual(detector.update(link, 0.50), ("congested", "normal"))
+
+    def test_stale_is_not_zero(self) -> None:
+        detector = CongestionDetector()
+        detector.update((1, 2), 0.9)
+        self.assertEqual(detector.update((1, 2), None, stale=True), ("unknown", "unknown") if False else None)
+        self.assertEqual(detector.links[(1, 2)].state, "unknown")
+
+
+if __name__ == "__main__":
+    unittest.main()
