@@ -21,7 +21,7 @@ $sshArgs = @(
     '-i', $IdentityFile, '-p', $Port,
     '-o', 'StrictHostKeyChecking=accept-new',
     '-o', $KnownHostsOption,
-    $Target, 'mkdir -p ~/SDN-Campus-Network/configs'
+    $Target, 'mkdir -p ~/SDN-Campus-Network/configs && chmod -R u+rwX ~/SDN-Campus-Network'
 )
 ssh @sshArgs
 if ($LASTEXITCODE -ne 0) { throw 'Unable to create guest project directory.' }
@@ -43,6 +43,20 @@ $scpArgs = @(
 )
 scp @scpArgs
 if ($LASTEXITCODE -ne 0) { throw 'Project synchronization failed.' }
+
+$configFiles = @(
+    (Join-Path $ProjectDir 'configs\campus_network.yaml'),
+    (Join-Path $ProjectDir 'configs\test_network.yaml'),
+    (Join-Path $ProjectDir 'configs\routing.yaml'),
+    (Join-Path $ProjectDir 'configs\monitoring.yaml')
+)
+$configScpArgs = @(
+    '-i', $IdentityFile, '-P', $Port,
+    '-o', 'StrictHostKeyChecking=no',
+    '-o', 'UserKnownHostsFile=NUL', '-o', 'LogLevel=ERROR'
+) + $configFiles + @("${Target}:~/SDN-Campus-Network/configs/")
+scp @configScpArgs
+if ($LASTEXITCODE -ne 0) { throw 'Configuration synchronization failed.' }
 
 $lockFile = Join-Path $ProjectDir 'configs\requirements.lock.txt'
 if (Test-Path -LiteralPath $lockFile) {

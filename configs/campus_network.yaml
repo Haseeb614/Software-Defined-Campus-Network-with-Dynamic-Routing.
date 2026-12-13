@@ -1,0 +1,63 @@
+version: 1
+name: campus
+controller:
+  address: 127.0.0.1
+  port: 6653
+  openflow: OpenFlow13
+defaults:
+  loss_percent: 0
+  queue_packets: 1000
+switches:
+  - {name: s1, dpid: '0000000000000001', role: core}
+  - {name: s2, dpid: '0000000000000002', role: core}
+  - {name: s3, dpid: '0000000000000003', role: core}
+  - {name: s4, dpid: '0000000000000004', role: access, segment: computer-science}
+  - {name: s5, dpid: '0000000000000005', role: access, segment: artificial-intelligence}
+  - {name: s6, dpid: '0000000000000006', role: access, segment: administration}
+  - {name: s7, dpid: '0000000000000007', role: access, segment: library}
+  - {name: s8, dpid: '0000000000000008', role: access, segment: data-center}
+hosts:
+  - {name: h1,  ip: 10.0.0.1/24,  mac: '02:00:00:00:00:01', segment: computer-science, switch: s4, switch_port: 3}
+  - {name: h2,  ip: 10.0.0.2/24,  mac: '02:00:00:00:00:02', segment: computer-science, switch: s4, switch_port: 4}
+  - {name: h3,  ip: 10.0.0.3/24,  mac: '02:00:00:00:00:03', segment: computer-science, switch: s4, switch_port: 5}
+  - {name: h4,  ip: 10.0.0.4/24,  mac: '02:00:00:00:00:04', segment: artificial-intelligence, switch: s5, switch_port: 3}
+  - {name: h5,  ip: 10.0.0.5/24,  mac: '02:00:00:00:00:05', segment: artificial-intelligence, switch: s5, switch_port: 4}
+  - {name: h6,  ip: 10.0.0.6/24,  mac: '02:00:00:00:00:06', segment: artificial-intelligence, switch: s5, switch_port: 5}
+  - {name: h7,  ip: 10.0.0.7/24,  mac: '02:00:00:00:00:07', segment: administration, switch: s6, switch_port: 3}
+  - {name: h8,  ip: 10.0.0.8/24,  mac: '02:00:00:00:00:08', segment: administration, switch: s6, switch_port: 4}
+  - {name: h9,  ip: 10.0.0.9/24,  mac: '02:00:00:00:00:09', segment: administration, switch: s6, switch_port: 5}
+  - {name: h10, ip: 10.0.0.10/24, mac: '02:00:00:00:00:0a', segment: library, switch: s7, switch_port: 3}
+  - {name: h11, ip: 10.0.0.11/24, mac: '02:00:00:00:00:0b', segment: library, switch: s7, switch_port: 4}
+  - {name: h12, ip: 10.0.0.12/24, mac: '02:00:00:00:00:0c', segment: library, switch: s7, switch_port: 5}
+  - {name: h13, ip: 10.0.0.13/24, mac: '02:00:00:00:00:0d', segment: data-center, switch: s8, switch_port: 3}
+  - {name: h14, ip: 10.0.0.14/24, mac: '02:00:00:00:00:0e', segment: data-center, switch: s8, switch_port: 4}
+  - {name: h15, ip: 10.0.0.15/24, mac: '02:00:00:00:00:0f', segment: data-center, switch: s8, switch_port: 5}
+links:
+  - {a: s1, a_port: 1, b: s2, b_port: 1, bandwidth_mbps: 100, delay_ms: 2, kind: core}
+  - {a: s2, a_port: 2, b: s3, b_port: 1, bandwidth_mbps: 100, delay_ms: 2, kind: core}
+  - {a: s3, a_port: 2, b: s1, b_port: 2, bandwidth_mbps: 100, delay_ms: 2, kind: core}
+  - {a: s4, a_port: 1, b: s1, b_port: 3, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s4, a_port: 2, b: s2, b_port: 3, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s5, a_port: 1, b: s1, b_port: 4, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s5, a_port: 2, b: s2, b_port: 4, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s6, a_port: 1, b: s1, b_port: 5, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s6, a_port: 2, b: s3, b_port: 3, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s7, a_port: 1, b: s2, b_port: 5, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s7, a_port: 2, b: s3, b_port: 4, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s8, a_port: 1, b: s2, b_port: 6, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s8, a_port: 2, b: s3, b_port: 5, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: h1,  a_port: 1, b: s4, b_port: 3, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h2,  a_port: 1, b: s4, b_port: 4, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h3,  a_port: 1, b: s4, b_port: 5, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h4,  a_port: 1, b: s5, b_port: 3, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h5,  a_port: 1, b: s5, b_port: 4, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h6,  a_port: 1, b: s5, b_port: 5, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h7,  a_port: 1, b: s6, b_port: 3, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h8,  a_port: 1, b: s6, b_port: 4, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h9,  a_port: 1, b: s6, b_port: 5, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h10, a_port: 1, b: s7, b_port: 3, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h11, a_port: 1, b: s7, b_port: 4, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h12, a_port: 1, b: s7, b_port: 5, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h13, a_port: 1, b: s8, b_port: 3, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h14, a_port: 1, b: s8, b_port: 4, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h15, a_port: 1, b: s8, b_port: 5, bandwidth_mbps: 100, delay_ms: 1, kind: host}

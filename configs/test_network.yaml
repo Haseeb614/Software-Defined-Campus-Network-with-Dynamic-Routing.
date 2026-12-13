@@ -1,0 +1,20 @@
+version: 1
+name: test-redundant
+controller: {address: 127.0.0.1, port: 6653, openflow: OpenFlow13}
+defaults: {loss_percent: 0, queue_packets: 200}
+switches:
+  - {name: s1, dpid: '0000000000000001', role: core}
+  - {name: s2, dpid: '0000000000000002', role: core}
+  - {name: s3, dpid: '0000000000000003', role: access, segment: test-a}
+  - {name: s4, dpid: '0000000000000004', role: access, segment: test-b}
+hosts:
+  - {name: h1, ip: 10.0.0.1/24, mac: '02:00:00:00:00:01', segment: test-a, switch: s3, switch_port: 3}
+  - {name: h2, ip: 10.0.0.2/24, mac: '02:00:00:00:00:02', segment: test-b, switch: s4, switch_port: 3}
+links:
+  - {a: s1, a_port: 1, b: s2, b_port: 1, bandwidth_mbps: 100, delay_ms: 2, kind: core}
+  - {a: s3, a_port: 1, b: s1, b_port: 2, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s3, a_port: 2, b: s2, b_port: 2, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s4, a_port: 1, b: s1, b_port: 3, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: s4, a_port: 2, b: s2, b_port: 3, bandwidth_mbps: 50, delay_ms: 3, kind: uplink}
+  - {a: h1, a_port: 1, b: s3, b_port: 3, bandwidth_mbps: 100, delay_ms: 1, kind: host}
+  - {a: h2, a_port: 1, b: s4, b_port: 3, bandwidth_mbps: 100, delay_ms: 1, kind: host}

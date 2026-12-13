@@ -21,6 +21,8 @@ vm-artifacts/
 # Experiment output
 results/*
 !results/.gitkeep
+logs/*
+!logs/.gitkeep
 *.log
 *.pcap
 *.pcapng

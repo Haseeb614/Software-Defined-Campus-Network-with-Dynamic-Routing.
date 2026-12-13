@@ -1,0 +1,9 @@
+interval_seconds: 1.0
+telemetry_stale_seconds: 3.5
+ewma_alpha: 0.4
+congestion_threshold: 0.80
+severe_threshold: 0.95
+recovery_threshold: 0.60
+confirmation_samples: 3
+recovery_samples: 3
+history_samples: 300
