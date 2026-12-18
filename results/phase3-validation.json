@@ -1,0 +1,36 @@
+{
+  "timestamp_utc": "2026-12-13T05:29:43.079750+00:00",
+  "policy": "baseline",
+  "discovery_counts": {
+    "connected_switches": 8,
+    "discovered_directed_links": 26,
+    "discovered_hosts": 15
+  },
+  "full_mesh_unique_pairs": 105,
+  "full_mesh_loss_percent": 0.0,
+  "owned_flow_entries_before_repeat": 570,
+  "owned_flow_entries_after_repeat": 570,
+  "bounded_rule_growth": true,
+  "active_route_count": 208,
+  "all_recorded_paths_shortest": true,
+  "failure_recovery": {
+    "failed_link": [
+      4,
+      2
+    ],
+    "previous_path": [
+      4,
+      2,
+      8
+    ],
+    "replacement_path": [
+      4,
+      1,
+      2,
+      8
+    ],
+    "post_recovery_ping_loss_percent": 0.0
+  },
+  "restored_ping_loss_percent": 0.0,
+  "passed": true
+}

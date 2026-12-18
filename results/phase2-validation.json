@@ -1,0 +1,74 @@
+{
+  "timestamp_utc": "2026-12-13T05:17:39.686344+00:00",
+  "intended": {
+    "hosts": 15,
+    "switches": 8,
+    "links": 28,
+    "inter_switch_links": 13
+  },
+  "runtime_counts": {
+    "hosts": 15,
+    "switches": 8,
+    "links": 28
+  },
+  "addresses": {
+    "h1": "10.0.0.1/24",
+    "h2": "10.0.0.2/24",
+    "h3": "10.0.0.3/24",
+    "h4": "10.0.0.4/24",
+    "h5": "10.0.0.5/24",
+    "h6": "10.0.0.6/24",
+    "h7": "10.0.0.7/24",
+    "h8": "10.0.0.8/24",
+    "h9": "10.0.0.9/24",
+    "h10": "10.0.0.10/24",
+    "h11": "10.0.0.11/24",
+    "h12": "10.0.0.12/24",
+    "h13": "10.0.0.13/24",
+    "h14": "10.0.0.14/24",
+    "h15": "10.0.0.15/24"
+  },
+  "addresses_correct": true,
+  "openflow_protocols": {
+    "s1": "[OpenFlow13]",
+    "s2": "[OpenFlow13]",
+    "s3": "[OpenFlow13]",
+    "s4": "[OpenFlow13]",
+    "s5": "[OpenFlow13]",
+    "s6": "[OpenFlow13]",
+    "s7": "[OpenFlow13]",
+    "s8": "[OpenFlow13]"
+  },
+  "openflow13_everywhere": true,
+  "qdisc_samples": {
+    "s1": "qdisc htb 5: root refcnt 3 r2q 10 default 0x1 direct_packets_stat 1 direct_qlen 1000\nqdisc netem 10: parent 5:1 limit 1000 delay 2ms",
+    "s2": "qdisc htb 5: root refcnt 3 r2q 10 default 0x1 direct_packets_stat 0 direct_qlen 1000\nqdisc netem 10: parent 5:1 limit 1000 delay 2ms",
+    "s3": "qdisc htb 5: root refcnt 3 r2q 10 default 0x1 direct_packets_stat 0 direct_qlen 1000\nqdisc netem 10: parent 5:1 limit 1000 delay 2ms",
+    "s4": "qdisc htb 5: root refcnt 3 r2q 10 default 0x1 direct_packets_stat 0 direct_qlen 1000\nqdisc netem 10: parent 5:1 limit 1000 delay 3ms",
+    "s5": "qdisc htb 5: root refcnt 3 r2q 10 default 0x1 direct_packets_stat 0 direct_qlen 1000\nqdisc netem 10: parent 5:1 limit 1000 delay 3ms",
+    "s6": "qdisc htb 5: root refcnt 3 r2q 10 default 0x1 direct_packets_stat 0 direct_qlen 1000\nqdisc netem 10: parent 5:1 limit 1000 delay 3ms",
+    "s7": "qdisc htb 5: root refcnt 3 r2q 10 default 0x1 direct_packets_stat 0 direct_qlen 1000\nqdisc netem 10: parent 5:1 limit 1000 delay 3ms",
+    "s8": "qdisc htb 5: root refcnt 3 r2q 10 default 0x1 direct_packets_stat 0 direct_qlen 1000\nqdisc netem 10: parent 5:1 limit 1000 delay 3ms"
+  },
+  "traffic_control_applied": true,
+  "access_uplink_counts": {
+    "s4": 2,
+    "s5": 2,
+    "s6": 2,
+    "s7": 2,
+    "s8": 2
+  },
+  "redundant_access": true,
+  "alternative_path_after_s4_s1_failure": [
+    "s4",
+    "s2",
+    "s8"
+  ],
+  "link_cycle": {
+    "down": "down",
+    "up": "up"
+  },
+  "link_cycle_passed": true,
+  "recreate_passed": true,
+  "passed": true
+}
