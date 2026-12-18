@@ -1,0 +1,89 @@
+# SDN Campus Network engineering handoff
+
+Updated: 2026-12-18 (Asia/Karachi)
+
+## Outcome
+
+Phases 2, 3, and the operational core of Phase 4 are implemented in the
+existing Ubuntu/Mininet VM. The standard campus network is configuration-driven,
+uses one centralized OS-Ken OpenFlow 1.3 controller, maintains a live directed
+NetworkX graph, measures directional port counters, and reroutes active paths
+after confirmed topology failures.
+
+## Feature classification
+
+| Area | Status | Evidence |
+|---|---|---|
+| 15-host/8-switch/28-link campus topology | Implemented and practically verified | `results/phase2-validation.json` |
+| YAML validation and deterministic ports/addresses | Implemented and unit tested | `tests/test_topology_config.py` |
+| Live switch/LLDP link/host discovery | Implemented and practically verified | `results/phase3-validation.json`, `results/phase4-dynamic-validation.json` |
+| Baseline fixed-cost routing | Implemented and practically verified | `results/phase3-validation.json` |
+| Dynamic load-aware cost model | Implemented and unit tested | `routing/cost_model.py`, `tests/test_routing_monitoring.py` |
+| Directional OpenFlow telemetry/EWMA | Implemented and practically verified | 26 live samples in Phase 4 report |
+| Congestion hysteresis/stale/counter handling | Implemented and unit tested | `monitoring/congestion_detector.py` |
+| Active failure rerouting | Implemented and practically verified | 0.844 s measured recovery, 0% post-recovery loss |
+| Controlled iPerf/ping/failure APIs | Implemented; iPerf congestion scenario not acceptance-verified | `experiments/traffic_manager.py` |
+| Dashboard JSON contract | Implemented and practically verified | `results/runtime-state.json` |
+| Graphical dashboard | Not implemented by design | Deferred to Phase 5 |
+
+## Verified observations
+
+- Phase 2: 15 hosts, 8 switches, 28 links, 13 inter-switch links, OpenFlow 1.3,
+  HTB/netem shaping, redundant access uplinks, successful down/up cycle and
+  clean recreation.
+- Phase 3: 105 unique host pairs at 0% ping loss; 570 owned OpenFlow rules
+  remained bounded on repeated traffic; baseline h1→h13 changed from
+  `4-2-8` to `4-1-2-8` after s4-s2 failed.
+- Phase 4 dynamic: live route `4-2-8` changed to `4-1-3-8` after the same
+  failure; controller-observed recovery was 0.8438 seconds and post-recovery
+  ping loss was 0%.
+
+The 26 telemetry samples in the dynamic run were collected from OpenFlow port
+statistics. The heavy two-flow iPerf wrapper is available, but a timed run in
+the 2 GB VM exposed unreliable iPerf namespace teardown; it is deliberately not
+presented as congestion-performance evidence.
+
+## Architecture and cost model
+
+Baseline assigns one cost per operational inter-switch edge and uses deterministic
+lexicographic tie-breaking. Dynamic routing uses Dijkstra over non-negative
+edge weights:
+
+`cost = α·hop + β·delay/reference_delay + γ·reference_bandwidth/bandwidth + δ·u²/(1-u+ε)`
+
+Stale telemetry receives a conservative penalty; failed edges are removed from
+the operational graph. Congestion state uses EWMA, confirmation samples,
+hysteresis, and a cooldown/improvement threshold. Failure-driven rerouting
+intentionally bypasses congestion cooldown.
+
+## Commands
+
+From the guest project directory:
+
+```bash
+source .venv/bin/activate
+./scripts/start_project.sh baseline
+./scripts/start_project.sh dynamic
+./scripts/run_experiments.sh dynamic 1
+./scripts/stop_project.sh
+```
+
+For direct checks:
+
+```bash
+python -m unittest discover -s tests -v
+python -m topology.network_builder --validate-only --export results/intended-topology.json
+```
+
+## Resource and safety notes
+
+The VM remains at 2 vCPUs, 2 GB RAM, and a 20 GB dynamic disk. SSH remains
+localhost-only. No firewall, Hyper-V, BIOS, or unrelated networking changes were
+made. OS-Ken's Eventlet deprecation warning is known and non-blocking.
+
+## Phase 5 readiness
+
+Ready for a dashboard integration based on `results/runtime-state.json` and the
+local command surface. The dashboard should treat the controller state as a
+read-only structured contract and invoke only the documented local operations;
+arbitrary shell execution should not be exposed.

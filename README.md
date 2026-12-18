@@ -2,8 +2,9 @@
 
 Phase 1 provides a reproducible Ubuntu 24.04 LTS laboratory VM with Mininet,
 Open vSwitch, OpenFlow 1.3, OS-Ken, NetworkX, iPerf3, tcpdump, and supporting
-development utilities. Routing algorithms, the dashboard, and the full campus
-topology are intentionally deferred to later phases.
+development utilities. The Phase 2-4 campus, controller, routing, monitoring,
+and recovery core is implemented; the graphical dashboard remains deferred to
+Phase 5.
 
 ## Host and VM layout
 
@@ -53,6 +54,27 @@ Clean stale Mininet state safely with `sudo mn -c`.
 
 See [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) for versions, host setup,
 reproduction, access, and validation details.
+
+## Campus operation
+
+The standard topology is defined in `configs/campus_network.yaml`. From the
+guest project directory, select the common controller infrastructure and one
+routing policy:
+
+```bash
+cd ~/SDN-Campus-Network
+source .venv/bin/activate
+./scripts/start_project.sh baseline   # fixed-cost shortest path
+./scripts/start_project.sh dynamic    # telemetry-aware path cost
+```
+
+The controller publishes dashboard-ready state at
+`results/runtime-state.json`, records bounded events at `logs/events.jsonl`,
+and identifies owned OpenFlow rules with the project cookie. Stop and clean up
+with `./scripts/stop_project.sh`.
+
+The complete engineering handoff, acceptance classifications, measurements,
+limitations, and Phase 5 contract are in [docs/HANDOFF.md](docs/HANDOFF.md).
 
 The primary VM path uses the official Ubuntu cloud OVA plus cloud-init:
 

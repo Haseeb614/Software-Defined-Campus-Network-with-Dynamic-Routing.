@@ -21,7 +21,7 @@ $sshArgs = @(
     '-i', $IdentityFile, '-p', $Port,
     '-o', 'StrictHostKeyChecking=accept-new',
     '-o', $KnownHostsOption,
-    $Target, "mkdir -p ~/SDN-Campus-Network/configs && find ~/SDN-Campus-Network -type d -exec chmod u+rwx '{}' +"
+    $Target, "mkdir -p ~/SDN-Campus-Network/configs && for d in controller topology routing monitoring experiments dashboard scripts tests configs; do find ~/SDN-Campus-Network/\$d -type d -exec chmod u+rwx '{}' + 2>/dev/null || true; done"
 )
 ssh @sshArgs
 if ($LASTEXITCODE -ne 0) { throw 'Unable to create guest project directory.' }
@@ -48,7 +48,7 @@ $chmodArgs = @(
     '-i', $IdentityFile, '-p', $Port,
     '-o', 'StrictHostKeyChecking=accept-new',
     '-o', $KnownHostsOption,
-    $Target, "chmod u+x ~/SDN-Campus-Network/scripts/*.sh"
+    $Target, "chmod u+x ~/SDN-Campus-Network/scripts/*.sh 2>/dev/null || true"
 )
 ssh @chmodArgs
 if ($LASTEXITCODE -ne 0) { throw 'Unable to mark guest scripts executable.' }

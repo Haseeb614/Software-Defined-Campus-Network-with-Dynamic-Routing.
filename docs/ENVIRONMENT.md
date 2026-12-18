@@ -110,8 +110,9 @@ Evidence was copied to the ignored `results/` directory:
 ## Remaining note
 
 OS-Ken 2.11.2 emits Eventlet's upstream deprecation warning at startup. It does
-not affect the verified OpenFlow 1.3 experiment, but Phase 2 should keep the
-controller dependency pinned and retest before any future framework upgrade.
-Host RAM is tight, so keep the VM at 2 GB and close unnecessary applications
-before larger topologies.
+not affect the verified OpenFlow 1.3 campus controller. Keep the controller
+dependency pinned and retest before any future framework upgrade. Host RAM is
+tight, so keep the VM at 2 GB and close unnecessary applications before larger
+traffic experiments. See [HANDOFF.md](HANDOFF.md) for the Phase 2-4 evidence
+and the documented iPerf teardown limitation.
 

@@ -1,10 +1,10 @@
 # Development progress
 
-Updated: 2026-12-13 (Asia/Karachi)
+Updated: 2026-12-18 (Asia/Karachi)
 
 ## Current phase
 
-Phase 4 dynamic routing and experimental validation.
+Phase 4 dynamic routing and final handoff.
 
 ## Completed
 
@@ -18,6 +18,9 @@ Phase 4 dynamic routing and experimental validation.
   controlled ARP replication/proxying, baseline routing, owned OpenFlow rule
   management, telemetry, congestion state, and structured state publication.
 - Practically verified baseline routing and automatic link-failure recovery.
+- Implemented bounded traffic/failure control APIs and a safe dynamic-policy
+  acceptance runner.
+- Practically verified dynamic live telemetry and active failure rerouting.
 
 ## Verified tests
 
@@ -29,12 +32,15 @@ Phase 4 dynamic routing and experimental validation.
 - Phase 3 evidence: `results/phase3-validation.json` reports passed: all 8
   sessions, 13 bidirectional links, 15 live host attachments, all 105 host
   pairs at 0% loss, 570 stable owned rules, and measured failure recovery.
+- Phase 4 evidence: `results/phase4-dynamic-validation.json` reports passed:
+  26 live telemetry samples and dynamic `4-2-8` to `4-1-3-8` recovery in
+  0.8438 seconds with 0% post-recovery loss.
 
 ## Pending exact actions
 
-1. Complete traffic-session and scenario controls.
-2. Validate real congestion telemetry and dynamic active-flow rerouting.
-3. Compare representative baseline/dynamic runs and issue the handoff report.
+1. Optional: repeat the iPerf congestion workload after improving namespace
+   process teardown on the constrained VM.
+2. Phase 5: integrate a local dashboard against `results/runtime-state.json`.
 
 ## Known issues
 
@@ -48,3 +54,6 @@ Phase 4 dynamic routing and experimental validation.
 - All departments share one centrally controlled IPv4 `/24`; no VLAN or
   conventional routing infrastructure is introduced.
 - Switch and link ports are deterministic so OpenFlow evidence is auditable.
+- The heavy iPerf wrapper is retained as an experimental tool but is not used
+  as acceptance evidence because its timed server teardown was unreliable in
+  the 2 GB VM.
