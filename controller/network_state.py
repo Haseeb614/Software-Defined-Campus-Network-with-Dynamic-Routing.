@@ -191,7 +191,21 @@ class NetworkState:
             switches = []
             for dpid, metadata in self.switches.items():
                 switches.append({**metadata, "dpid_decimal": dpid, "connected": dpid in self.datapaths})
-            hosts = [asdict(host) for host in self.hosts_by_mac.values()]
+            learned_hosts = {host.mac: asdict(host) for host in self.hosts_by_mac.values()}
+            hosts = []
+            for mac, configured in self.configured_hosts_by_mac.items():
+                dpid = self.switch_name_to_dpid[configured["switch"]]
+                host = {
+                    "name": configured["name"],
+                    "mac": mac,
+                    "ip": configured["ip"],
+                    "segment": configured.get("segment", "unknown"),
+                    "dpid": dpid,
+                    "port": int(configured["switch_port"]),
+                    "discovered": mac in learned_hosts,
+                    "last_seen": learned_hosts.get(mac, {}).get("last_seen"),
+                }
+                hosts.append(host)
             return {
                 "switches": sorted(switches, key=lambda item: item["dpid_decimal"]),
                 "hosts": sorted(hosts, key=lambda item: item["name"]),
