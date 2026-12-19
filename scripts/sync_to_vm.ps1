@@ -21,7 +21,7 @@ $sshArgs = @(
     '-i', $IdentityFile, '-p', $Port,
     '-o', 'StrictHostKeyChecking=accept-new',
     '-o', $KnownHostsOption,
-    $Target, "mkdir -p ~/SDN-Campus-Network/configs && for d in controller topology routing monitoring experiments dashboard scripts tests configs; do find ~/SDN-Campus-Network/\$d -type d -exec chmod u+rwx '{}' + 2>/dev/null || true; done"
+    $Target, "mkdir -p ~/SDN-Campus-Network/configs && for d in controller topology routing monitoring experiments dashboard scripts tests configs; do if [ -d ~/SDN-Campus-Network/`$d ]; then sudo chown -R sdnlab:sdnlab ~/SDN-Campus-Network/`$d; find ~/SDN-Campus-Network/`$d -type d -exec chmod u+rwx '{}' + 2>/dev/null || true; fi; done"
 )
 ssh @sshArgs
 if ($LASTEXITCODE -ne 0) { throw 'Unable to create guest project directory.' }

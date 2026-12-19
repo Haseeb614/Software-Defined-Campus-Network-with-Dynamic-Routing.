@@ -1,6 +1,6 @@
 # Development progress
 
-Updated: 2026-12-18 (Asia/Karachi)
+Updated: 2026-12-19 (Asia/Karachi)
 
 ## Current phase
 
@@ -21,6 +21,10 @@ Phase 4 dynamic routing and final handoff.
 - Implemented bounded traffic/failure control APIs and a safe dynamic-policy
   acceptance runner.
 - Practically verified dynamic live telemetry and active failure rerouting.
+- Added a dependency-free local SVG dashboard for topology, link health,
+  utilization, active routes, and selected policy.
+- Added namespace-scoped iPerf/ping cleanup and a fail-closed congestion
+  experiment runner.
 
 ## Verified tests
 
@@ -35,12 +39,14 @@ Phase 4 dynamic routing and final handoff.
 - Phase 4 evidence: `results/phase4-dynamic-validation.json` reports passed:
   26 live telemetry samples and dynamic `4-2-8` to `4-1-3-8` recovery in
   0.8438 seconds with 0% post-recovery loss.
+- Dashboard and traffic-control unit tests pass as part of the 15-test suite.
 
 ## Pending exact actions
 
-1. Optional: repeat the iPerf congestion workload after improving namespace
-   process teardown on the constrained VM.
-2. Phase 5: integrate a local dashboard against `results/runtime-state.json`.
+1. Rerun `scripts/run_congestion_experiment.sh --duration 8` after a clean VM
+   teardown and only accept the result if it records measured congestion and a
+   route change.
+2. Optional Phase 5 enhancements to the dashboard.
 
 ## Known issues
 
@@ -54,6 +60,5 @@ Phase 4 dynamic routing and final handoff.
 - All departments share one centrally controlled IPv4 `/24`; no VLAN or
   conventional routing infrastructure is introduced.
 - Switch and link ports are deterministic so OpenFlow evidence is auditable.
-- The heavy iPerf wrapper is retained as an experimental tool but is not used
-  as acceptance evidence because its timed server teardown was unreliable in
-  the 2 GB VM.
+- Congestion-driven rerouting remains unresolved until a complete real iPerf
+  evidence file is produced; no success is claimed from the incomplete run.

@@ -73,6 +73,23 @@ The controller publishes dashboard-ready state at
 and identifies owned OpenFlow rules with the project cookie. Stop and clean up
 with `./scripts/stop_project.sh`.
 
+Run the local dependency-free dashboard in a second guest terminal:
+
+```bash
+./scripts/start_dashboard.sh --port 8080
+```
+
+Open `http://127.0.0.1:8080/` on the guest (or forward the port locally). To
+run the bounded congestion experiment:
+
+```bash
+./scripts/run_congestion_experiment.sh --duration 8
+```
+
+The experiment is fail-closed and writes `results/congestion-experiment.json`;
+it is successful only when measured utilization, congestion state, route
+change, and foreground packet-loss evidence are all present.
+
 The complete engineering handoff, acceptance classifications, measurements,
 limitations, and Phase 5 contract are in [docs/HANDOFF.md](docs/HANDOFF.md).
 

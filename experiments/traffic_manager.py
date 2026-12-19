@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import os
 import signal
 import time
 from dataclasses import asdict, dataclass
@@ -21,6 +22,8 @@ class TrafficSession:
     started_at: float
     output_path: str
     running: bool = True
+    exit_codes: list[int | None] | None = None
+    cleanup_error: str | None = None
 
 
 class TrafficManager:
@@ -36,12 +39,17 @@ class TrafficManager:
     def start_udp(self, source_name: str, destination_name: str, rate: str, duration: int, port: int) -> TrafficSession:
         session_id = f"udp-{next(self._counter)}"
         source, destination = self.network.get(source_name), self.network.get(destination_name)
+        destination.cmd("pkill -KILL -x iperf3 >/dev/null 2>&1 || true")
+        source.cmd("pkill -KILL -x iperf3 >/dev/null 2>&1 || true")
         server_path = self.output_directory / f"{session_id}-server.json"
         client_path = self.output_directory / f"{session_id}-client.json"
         server_handle = server_path.open("w", encoding="utf-8")
         client_handle = client_path.open("w", encoding="utf-8")
         server = destination.popen(
-            ["iperf3", "-s", "-1", "-p", str(port), "--json"], stdout=server_handle, stderr=server_handle
+            ["iperf3", "-s", "--one-off", "-p", str(port), "--json"],
+            stdout=server_handle,
+            stderr=server_handle,
+            start_new_session=True,
         )
         time.sleep(0.2)
         client = source.popen(
@@ -51,6 +59,7 @@ class TrafficManager:
             ],
             stdout=client_handle,
             stderr=client_handle,
+            start_new_session=True,
         )
         session = TrafficSession(
             session_id, "udp", source_name, destination_name, port, rate, time.monotonic(), str(client_path)
@@ -60,13 +69,23 @@ class TrafficManager:
         self.handles[session_id] = [client_handle, server_handle]
         return session
 
-    def start_ping(self, source_name: str, destination_name: str, interval: float = 0.05) -> TrafficSession:
+    def start_ping(
+        self,
+        source_name: str,
+        destination_name: str,
+        interval: float = 0.05,
+        count: int = 200,
+    ) -> TrafficSession:
         session_id = f"ping-{next(self._counter)}"
         source, destination = self.network.get(source_name), self.network.get(destination_name)
+        source.cmd("pkill -KILL -x ping >/dev/null 2>&1 || true")
         output_path = self.output_directory / f"{session_id}.txt"
         handle = output_path.open("w", encoding="utf-8")
         process = source.popen(
-            ["ping", "-n", "-i", str(interval), destination.IP()], stdout=handle, stderr=handle
+            ["ping", "-n", "-c", str(count), "-i", str(interval), destination.IP()],
+            stdout=handle,
+            stderr=handle,
+            start_new_session=True,
         )
         session = TrafficSession(
             session_id, "ping", source_name, destination_name, None, None, time.monotonic(), str(output_path)
@@ -86,30 +105,64 @@ class TrafficManager:
             except Exception:
                 self.stop(session_id)
                 break
-        self.sessions[session_id].running = False
+        session = self.sessions[session_id]
+        session.running = False
+        session.exit_codes = [process.poll() for process in processes]
         self._close_handles(session_id)
 
     def stop(self, session_id: str) -> None:
+        session = self.sessions.get(session_id)
+        errors: list[str] = []
+        if session is not None:
+            node_names = {session.source}
+            if session.kind == "udp":
+                node_names.add(session.destination)
+            process_name = "iperf3" if session.kind == "udp" else "ping"
+            for node_name in node_names:
+                try:
+                    self.network.get(node_name).cmd(f"pkill -TERM -x {process_name} >/dev/null 2>&1 || true")
+                except Exception as exc:  # pragma: no cover - defensive cleanup
+                    errors.append(str(exc))
         for process in self.processes.get(session_id, []):
             if process.poll() is None:
-                process.send_signal(signal.SIGINT)
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                except (AttributeError, ProcessLookupError, PermissionError, OSError):
+                    try:
+                        process.send_signal(signal.SIGTERM)
+                    except Exception as exc:  # pragma: no cover - defensive cleanup
+                        errors.append(str(exc))
         for process in self.processes.get(session_id, []):
             try:
                 process.wait(timeout=1)
             except Exception:
-                process.kill()
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (AttributeError, ProcessLookupError, PermissionError, OSError):
+                    try:
+                        process.kill()
+                    except Exception as exc:  # pragma: no cover - defensive cleanup
+                        errors.append(str(exc))
                 try:
                     process.wait(timeout=1)
-                except Exception:
-                    pass
-        if session_id in self.sessions:
-            self.sessions[session_id].running = False
+                except Exception as exc:
+                    errors.append(str(exc))
+        if session is not None:
+            session.running = False
+            session.exit_codes = [process.poll() for process in self.processes.get(session_id, [])]
+            session.cleanup_error = "; ".join(errors) or None
         self._close_handles(session_id)
 
     def stop_all(self) -> None:
         for session_id in list(self.sessions):
             if self.sessions[session_id].running:
                 self.stop(session_id)
+
+    def refresh(self) -> None:
+        """Synchronize session running flags with child process state."""
+        for session_id, processes in self.processes.items():
+            if self.sessions[session_id].running and processes and all(process.poll() is not None for process in processes):
+                self.sessions[session_id].running = False
 
     def _close_handles(self, session_id: str) -> None:
         for handle in self.handles.pop(session_id, []):
@@ -118,3 +171,11 @@ class TrafficManager:
 
     def serialize(self) -> list[dict[str, Any]]:
         return [asdict(item) for item in self.sessions.values()]
+
+    def active_pids(self) -> list[int]:
+        return [
+            process.pid
+            for processes in self.processes.values()
+            for process in processes
+            if process.poll() is None
+        ]

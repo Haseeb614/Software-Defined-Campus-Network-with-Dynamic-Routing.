@@ -22,9 +22,9 @@ after confirmed topology failures.
 | Directional OpenFlow telemetry/EWMA | Implemented and practically verified | 26 live samples in Phase 4 report |
 | Congestion hysteresis/stale/counter handling | Implemented and unit tested | `monitoring/congestion_detector.py` |
 | Active failure rerouting | Implemented and practically verified | 0.844 s measured recovery, 0% post-recovery loss |
-| Controlled iPerf/ping/failure APIs | Implemented; iPerf congestion scenario not acceptance-verified | `experiments/traffic_manager.py` |
+| Controlled iPerf/ping/failure APIs | Implemented with namespace-scoped cleanup; congestion rerun pending clean VM teardown | `experiments/traffic_manager.py`, `experiments/congestion_experiment.py` |
 | Dashboard JSON contract | Implemented and practically verified | `results/runtime-state.json` |
-| Graphical dashboard | Not implemented by design | Deferred to Phase 5 |
+| Graphical dashboard | Implemented and unit tested | `dashboard/server.py` |
 
 ## Verified observations
 
@@ -40,8 +40,11 @@ after confirmed topology failures.
 
 The 26 telemetry samples in the dynamic run were collected from OpenFlow port
 statistics. The heavy two-flow iPerf wrapper is available, but a timed run in
-the 2 GB VM exposed unreliable iPerf namespace teardown; it is deliberately not
-presented as congestion-performance evidence.
+the 2 GB VM exposed unreliable iPerf namespace teardown. Task 1 added process
+groups, namespace-scoped iPerf/ping termination, finite foreground ping counts,
+and a fail-closed congestion experiment. A complete congestion-driven route
+change is not claimed until `results/congestion-experiment.json` reports
+`passed: true` from a clean VM run.
 
 ## Architecture and cost model
 
@@ -65,6 +68,8 @@ source .venv/bin/activate
 ./scripts/start_project.sh baseline
 ./scripts/start_project.sh dynamic
 ./scripts/run_experiments.sh dynamic 1
+./scripts/run_congestion_experiment.sh --duration 8
+./scripts/start_dashboard.sh --port 8080
 ./scripts/stop_project.sh
 ```
 
@@ -84,6 +89,6 @@ made. OS-Ken's Eventlet deprecation warning is known and non-blocking.
 ## Phase 5 readiness
 
 Ready for a dashboard integration based on `results/runtime-state.json` and the
-local command surface. The dashboard should treat the controller state as a
-read-only structured contract and invoke only the documented local operations;
-arbitrary shell execution should not be exposed.
+local command surface. The dependency-free dashboard is available at
+`http://127.0.0.1:8080/` and treats controller state as a read-only contract;
+it exposes no arbitrary shell execution.
