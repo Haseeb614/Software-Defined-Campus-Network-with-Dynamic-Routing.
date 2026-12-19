@@ -40,6 +40,9 @@ Phase 4 dynamic routing and final handoff.
   26 live telemetry samples and dynamic `4-2-8` to `4-1-3-8` recovery in
   0.8438 seconds with 0% post-recovery loss.
 - Dashboard and traffic-control unit tests pass as part of the 15-test suite.
+- Clean congestion rerun: iPerf cleanup passed (`exit_codes` `[0,0]`, zero
+  active PIDs), but measured controller utilization was only `0.0000278`, so
+  congestion-driven rerouting correctly reported `passed: false`.
 
 ## Pending exact actions
 

@@ -46,6 +46,12 @@ and a fail-closed congestion experiment. A complete congestion-driven route
 change is not claimed until `results/congestion-experiment.json` reports
 `passed: true` from a clean VM run.
 
+The clean 2026-12-19 rerun completed process cleanup and measured an iPerf UDP
+rate of approximately 44.5 Mbps, but controller telemetry reported maximum
+utilization of only `0.0000278`, no congested health state, and no route change.
+Task 1 therefore remains unresolved at the network-measurement layer; the
+result is preserved as `passed: false` rather than being overstated.
+
 ## Architecture and cost model
 
 Baseline assigns one cost per operational inter-switch edge and uses deterministic
