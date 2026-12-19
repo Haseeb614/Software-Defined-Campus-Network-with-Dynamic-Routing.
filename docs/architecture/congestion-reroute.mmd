@@ -1,0 +1,7 @@
+flowchart TD
+  P[Port counters] --> U[Utilization]
+  U --> E{Threshold and confirmation}
+  E -- no --> K[Keep route]
+  E -- yes --> C[Congested link state]
+  C --> R[Recompute dynamic path]
+  R --> F[Install alternative rules]

@@ -4,7 +4,7 @@ Updated: 2026-12-19 (Asia/Karachi)
 
 ## Current phase
 
-Phase 4 dynamic routing and final handoff.
+Final handoff and presentation-ready operation.
 
 ## Completed
 
@@ -25,6 +25,8 @@ Phase 4 dynamic routing and final handoff.
   utilization, active routes, and selected policy.
 - Added namespace-scoped iPerf/ping cleanup and a fail-closed congestion
   experiment runner.
+- Added one-click Windows startup/shutdown launchers and a guided demonstration menu.
+- Added editable Mermaid/SVG architecture diagrams, four evidence-based reports in DOCX/PDF, and a 15-slide editable presentation deck.
 
 ## Verified tests
 
@@ -46,10 +48,8 @@ Phase 4 dynamic routing and final handoff.
 
 ## Pending exact actions
 
-1. Rerun `scripts/run_congestion_experiment.sh --duration 8` after a clean VM
-   teardown and only accept the result if it records measured congestion and a
-   route change.
-2. Optional Phase 5 enhancements to the dashboard.
+1. Reconcile OVS/OpenFlow counters with the measured iPerf path before claiming
+   congestion-driven rerouting. The current result remains `passed: false`.
 
 ## Known issues
 
@@ -65,3 +65,4 @@ Phase 4 dynamic routing and final handoff.
 - Switch and link ports are deterministic so OpenFlow evidence is auditable.
 - Congestion-driven rerouting remains unresolved until a complete real iPerf
   evidence file is produced; no success is claimed from the incomplete run.
+- The presentation/report package explicitly labels this limitation and can be regenerated with `scripts/generate_deliverables.ps1`.

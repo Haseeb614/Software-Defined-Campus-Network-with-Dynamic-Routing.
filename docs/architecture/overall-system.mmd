@@ -1,0 +1,6 @@
+flowchart LR
+  VM[Ubuntu VirtualBox VM] --> C[OS-Ken OpenFlow 1.3 controller]
+  C --> OVS[8 Open vSwitch instances]
+  OVS --> H[15 Mininet hosts]
+  C --> S[(runtime-state.json)]
+  S --> D[Dependency-free dashboard]

@@ -1,0 +1,9 @@
+sequenceDiagram
+  participant Link
+  participant Controller
+  participant Graph
+  participant Flows
+  Link-->>Controller: port/link down
+  Controller->>Graph: remove failed edge
+  Controller->>Flows: recompute active paths
+  Flows-->>Controller: alternative path installed

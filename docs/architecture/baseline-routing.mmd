@@ -1,0 +1,5 @@
+flowchart LR
+  A[Source/destination] --> G[Operational graph]
+  G --> B[Fixed hop cost]
+  B --> P[Deterministic shortest path]
+  P --> F[Install owned flow rules]

@@ -3,8 +3,8 @@
 Phase 1 provides a reproducible Ubuntu 24.04 LTS laboratory VM with Mininet,
 Open vSwitch, OpenFlow 1.3, OS-Ken, NetworkX, iPerf3, tcpdump, and supporting
 development utilities. The Phase 2-4 campus, controller, routing, monitoring,
-and recovery core is implemented; the graphical dashboard remains deferred to
-Phase 5.
+recovery core, graphical dashboard, one-click launcher, demonstration guide,
+and final documentation package are implemented.
 
 ## Host and VM layout
 
@@ -56,6 +56,14 @@ See [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md) for versions, host setup,
 reproduction, access, and validation details.
 
 ## Campus operation
+
+### One-click Windows operation
+
+Double-click `RUN_SDN_PROJECT.bat`. It checks/starts the
+`SDN-Campus-Network` VirtualBox VM, waits for SSH, starts the selected dynamic
+policy and dashboard, opens the browser, and creates a local tunnel at
+`http://127.0.0.1:8080/`. Use `RUN_DEMO.bat` for the guided menu and
+`STOP_SDN_PROJECT.bat` for safe cleanup.
 
 The standard topology is defined in `configs/campus_network.yaml`. From the
 guest project directory, select the common controller infrastructure and one

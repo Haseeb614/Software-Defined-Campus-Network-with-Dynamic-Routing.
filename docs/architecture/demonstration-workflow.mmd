@@ -1,0 +1,7 @@
+flowchart LR
+  A[RUN_SDN_PROJECT.bat] --> B[VM and SSH]
+  B --> C[Controller + Mininet]
+  C --> D[Dashboard]
+  D --> E[Baseline or dynamic demo]
+  E --> F[Failure recovery evidence]
+  F --> G[STOP_SDN_PROJECT.bat]

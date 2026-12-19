@@ -1,0 +1,7 @@
+flowchart LR
+  A[Source/destination] --> G[Operational graph]
+  T[Directional counters] --> U[EWMA utilization]
+  U --> C[Dynamic cost model]
+  G --> C
+  C --> P[Lowest-cost path]
+  P --> F[Install or replace flow rules]

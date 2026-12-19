@@ -22,9 +22,11 @@ after confirmed topology failures.
 | Directional OpenFlow telemetry/EWMA | Implemented and practically verified | 26 live samples in Phase 4 report |
 | Congestion hysteresis/stale/counter handling | Implemented and unit tested | `monitoring/congestion_detector.py` |
 | Active failure rerouting | Implemented and practically verified | 0.844 s measured recovery, 0% post-recovery loss |
-| Controlled iPerf/ping/failure APIs | Implemented with namespace-scoped cleanup; congestion rerun pending clean VM teardown | `experiments/traffic_manager.py`, `experiments/congestion_experiment.py` |
+| Controlled iPerf/ping/failure APIs | Implemented with namespace-scoped cleanup; clean congestion rerun recorded honestly | `experiments/traffic_manager.py`, `experiments/congestion_experiment.py`, `results/congestion-experiment.json` |
 | Dashboard JSON contract | Implemented and practically verified | `results/runtime-state.json` |
 | Graphical dashboard | Implemented and unit tested | `dashboard/server.py` |
+| One-click startup and guided demonstration | Implemented | `RUN_SDN_PROJECT.bat`, `RUN_DEMO.bat`, `STOP_SDN_PROJECT.bat` |
+| Final reports, diagrams, and presentation | Generated from repository evidence | `docs/final_report/`, `docs/architecture/` |
 
 ## Verified observations
 
@@ -67,6 +69,14 @@ intentionally bypasses congestion cooldown.
 
 ## Commands
 
+From Windows, the shortest demonstration path is:
+
+```text
+RUN_SDN_PROJECT.bat
+RUN_DEMO.bat
+STOP_SDN_PROJECT.bat
+```
+
 From the guest project directory:
 
 ```bash
@@ -92,9 +102,9 @@ The VM remains at 2 vCPUs, 2 GB RAM, and a 20 GB dynamic disk. SSH remains
 localhost-only. No firewall, Hyper-V, BIOS, or unrelated networking changes were
 made. OS-Ken's Eventlet deprecation warning is known and non-blocking.
 
-## Phase 5 readiness
+## Final package
 
-Ready for a dashboard integration based on `results/runtime-state.json` and the
-local command surface. The dependency-free dashboard is available at
-`http://127.0.0.1:8080/` and treats controller state as a read-only contract;
-it exposes no arbitrary shell execution.
+The dependency-free dashboard is available at `http://127.0.0.1:8080/` and
+treats controller state as a read-only contract; it exposes no arbitrary shell
+execution. The final report package is under `docs/final_report/` and editable
+Mermaid/SVG architecture diagrams are under `docs/architecture/`.

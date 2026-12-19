@@ -1,0 +1,9 @@
+sequenceDiagram
+  participant Host
+  participant Switch
+  participant Controller
+  Host->>Switch: unknown packet
+  Switch->>Controller: PacketIn
+  Controller->>Controller: learn host and compute path
+  Controller->>Switch: owned OpenFlow rules
+  Switch-->>Host: packet forwarded

@@ -1,0 +1,11 @@
+flowchart TD
+  OF[OpenFlow events] --> APP[controller/app.py]
+  APP --> DISC[LLDP and host discovery]
+  APP --> FLOW[Flow manager]
+  APP --> MON[Port monitor and EWMA]
+  MON --> CONG[Congestion detector]
+  DISC --> GRAPH[Operational graph]
+  CONG --> ROUTE[Route manager]
+  GRAPH --> ROUTE
+  ROUTE --> FLOW
+  APP --> STATE[Network state serializer]
