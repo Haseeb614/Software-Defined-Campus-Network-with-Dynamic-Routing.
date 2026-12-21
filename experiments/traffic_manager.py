@@ -47,6 +47,8 @@ class TrafficManager:
             ["iperf3", "-s", "--one-off", "-p", str(port), "--json"],
             stdout=server_handle,
             stderr=server_handle,
+            # Python owns the session. mnexec -d would fork away from Popen.
+            mncmd=["mnexec", "-a", str(destination.pid)],
             start_new_session=True,
         )
         time.sleep(0.2)
@@ -57,6 +59,8 @@ class TrafficManager:
             ],
             stdout=client_handle,
             stderr=client_handle,
+            # Python owns the session. mnexec -d would fork away from Popen.
+            mncmd=["mnexec", "-a", str(source.pid)],
             start_new_session=True,
         )
         session = TrafficSession(
@@ -82,6 +86,8 @@ class TrafficManager:
             ["ping", "-n", "-c", str(count), "-i", str(interval), destination.IP()],
             stdout=handle,
             stderr=handle,
+            # Python owns the session. mnexec -d would fork away from Popen.
+            mncmd=["mnexec", "-a", str(source.pid)],
             start_new_session=True,
         )
         session = TrafficSession(

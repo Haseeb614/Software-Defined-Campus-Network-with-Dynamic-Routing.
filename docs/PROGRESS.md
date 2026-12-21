@@ -1,6 +1,20 @@
 # Development progress
 
-Updated: 2026-12-19 (Asia/Karachi)
+Updated: 2026-12-21 (Asia/Karachi)
+
+## Latest live verification
+
+The installed guest now uses one vCPU after a two-vCPU boot stall. Earlier
+hardware and experiment notes below describe previous runs. The Windows user
+owns the lab key. Startup, automatic discovery and dashboard HTTP checks passed.
+Mininet pingall received 210/210 replies. The API showed 8 switches, 26 directed
+links, 15 learned hosts and 210 routes. The guest unittest suite passed 16 cases.
+
+The separate 15-second loaded run in `results/tracked-dec21.json` measured
+44.87 Mbps, 36.1% peak smoothed utilization and 6.44% foreground loss. No
+confirmed congestion or route change occurred. The traffic runner now tracks
+mnexec without double detachment. No tracked children remained. The offline
+`OPEN_DEMO.html` replays the earlier failure experiment only.
 
 ## Current phase
 

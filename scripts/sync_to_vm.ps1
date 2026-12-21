@@ -11,9 +11,8 @@ if ([string]::IsNullOrWhiteSpace($IdentityFile)) {
 }
 $ProjectDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Target = "${VmUser}@127.0.0.1"
-$KnownHostsFile = Join-Path (Split-Path -Parent $IdentityFile) 'known_hosts'
-$KnownHostsEscaped = $KnownHostsFile.Replace('\', '/').Replace(' ', '\ ')
-$KnownHostsOption = "UserKnownHostsFile=$KnownHostsEscaped"
+Set-Location -LiteralPath $ProjectDir
+$KnownHostsOption = 'UserKnownHostsFile=configs/ssh/known_hosts'
 
 if (-not (Test-Path -LiteralPath $IdentityFile)) { throw "SSH key not found: $IdentityFile" }
 

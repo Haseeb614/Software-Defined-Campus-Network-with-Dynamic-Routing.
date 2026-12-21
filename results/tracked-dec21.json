@@ -1,0 +1,41 @@
+{
+  "timestamp_utc": "2026-12-21T12:41:45.843601+00:00",
+  "policy": "dynamic",
+  "offered_rate": "45M",
+  "duration_seconds": 15,
+  "initial_path": [
+    4,
+    2,
+    8
+  ],
+  "initial_cost": 4.300000000650035,
+  "iperf_bps": 44869557.85448825,
+  "max_observed_utilization": 0.3610231035888376,
+  "observed_link_health": [
+    "normal"
+  ],
+  "congestion_detected": false,
+  "route_changed": false,
+  "congestion_path": null,
+  "congestion_cost": null,
+  "reroute_seconds": null,
+  "foreground_packet_loss_percent": 6.44444,
+  "background_udp": {
+    "session_id": "udp-2",
+    "kind": "udp",
+    "source": "h2",
+    "destination": "h14",
+    "port": 5301,
+    "offered_rate": "45M",
+    "started_at": 199.619276134,
+    "output_path": "results/tracked-dec21/udp-2-client.json",
+    "running": false,
+    "exit_codes": [
+      0,
+      0
+    ],
+    "cleanup_error": null
+  },
+  "passed": false,
+  "active_pids_after_cleanup": []
+}
