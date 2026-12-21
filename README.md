@@ -59,11 +59,15 @@ reproduction, access, and validation details.
 
 ### One-click Windows operation
 
-Double-click `RUN_SDN_PROJECT.bat`. It checks/starts the
+After updating the guest with `powershell -ExecutionPolicy Bypass -File scripts/sync_to_vm.ps1`, double-click `RUN_SDN_PROJECT.bat`. It checks/starts the
 `SDN-Campus-Network` VirtualBox VM, waits for SSH, starts the selected dynamic
 policy and dashboard, opens the browser, and creates a local tunnel at
 `http://127.0.0.1:8080/`. Use `RUN_DEMO.bat` for the guided menu and
 `STOP_SDN_PROJECT.bat` for safe cleanup.
+
+Startup automatically runs pingall. To repeat it, double-click `DISCOVER_HOSTS.bat` to send `pingall` to the
+Mininet console. This generates the first packets so the controller can learn
+the 15 host attachments and populate active routes on the dashboard.
 
 The standard topology is defined in `configs/campus_network.yaml`. From the
 guest project directory, select the common controller infrastructure and one

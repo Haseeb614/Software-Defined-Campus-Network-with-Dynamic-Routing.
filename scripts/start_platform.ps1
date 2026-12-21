@@ -9,7 +9,8 @@ $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $VmName = 'SDN-Campus-Network'
 $Key = Join-Path $Root 'configs\ssh\sdn_campus_ed25519'
-$SshCommon = @('-i', $Key, '-p', '2222', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=NUL', '-o', 'LogLevel=ERROR')
+Set-Location -LiteralPath $Root
+$SshCommon = @('-i', $Key, '-p', '2222', '-o', 'StrictHostKeyChecking=yes', '-o', 'UserKnownHostsFile=configs/ssh/known_hosts', '-o', 'ConnectTimeout=5', '-o', 'BatchMode=yes', '-o', 'LogLevel=ERROR')
 $Target = 'sdnlab@127.0.0.1'
 
 function Invoke-Guest([string]$Command) {
@@ -37,32 +38,25 @@ $sshReady = $false
 for ($i = 0; $i -lt 45; $i++) {
     try { $portReady = Test-NetConnection 127.0.0.1 -Port 2222 -InformationLevel Quiet -WarningAction SilentlyContinue } catch { $portReady = $false }
     if ($portReady) {
-        & ssh @SshCommon $Target 'true' 2>$null
+        & ssh @SshCommon $Target 'true'
         if ($LASTEXITCODE -eq 0) { $sshReady = $true; break }
     }
     Start-Sleep -Seconds 2
 }
 if (-not $sshReady) { throw 'The VM did not become reachable over SSH.' }
 
-& scp @('-i', $Key, '-P', '2222', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=NUL', '-o', 'LogLevel=ERROR', (Join-Path $Root 'scripts\start_platform_guest.sh'), "$Target`:/tmp/start_platform_guest.sh")
-if ($LASTEXITCODE -ne 0) { throw 'Unable to synchronize the guest launcher helper.' }
-Invoke-Guest 'sudo install -m 0755 /tmp/start_platform_guest.sh ~/SDN-Campus-Network/scripts/start_platform_guest.sh'
-
-$remote = 'cd ~/SDN-Campus-Network && mkdir -p logs results && screen -S sdn-campus -X quit >/dev/null 2>&1 || true; if test -s logs/dashboard-live.pid; then kill $(cat logs/dashboard-live.pid) >/dev/null 2>&1 || true; fi; bash scripts/stop_project.sh >/dev/null 2>&1 || true; screen -DmS sdn-campus -L -Logfile logs/platform-live.log scripts/start_platform_guest.sh ' + $Policy + '; sleep 2; nohup .venv/bin/python -m dashboard.server --state results/runtime-state.json --host 127.0.0.1 --port ' + $DashboardPort + ' >logs/dashboard-live.log 2>&1 < /dev/null & echo $! > logs/dashboard-live.pid; disown -a >/dev/null 2>&1 || true; exit 0'
-# The guest command deliberately owns a detached screen session. OpenSSH can
-# keep a control channel open while that session is alive, so launch the
-# command asynchronously and verify readiness through the local tunnel below.
-$remoteArgs = $SshCommon + @($Target, $remote)
-Start-Process -FilePath 'ssh.exe' -ArgumentList $remoteArgs -WindowStyle Hidden | Out-Null
-Start-Sleep -Seconds 3
-
+Invoke-Guest 'cd ~/SDN-Campus-Network && test -f scripts/platform.sh || { echo Run scripts/sync_to_vm.ps1 first; exit 1; }'
+Invoke-Guest 'cd ~/SDN-Campus-Network && bash scripts/platform.sh stop'
+Invoke-Guest "cd ~/SDN-Campus-Network && bash scripts/platform.sh start $Policy $DashboardPort"
 $TunnelPidFile = Join-Path $Root 'logs\dashboard-tunnel.pid'
 $existing = Get-NetTCPConnection -LocalPort $DashboardPort -State Listen -ErrorAction SilentlyContinue
 if (-not $existing) {
-    $proc = Start-Process -FilePath 'ssh.exe' -ArgumentList ($SshCommon + @('-N', '-L', "${DashboardPort}:127.0.0.1:${DashboardPort}", $Target)) -PassThru -WindowStyle Hidden
+    $proc = Start-Process -WorkingDirectory $Root -FilePath 'ssh.exe' -ArgumentList (@('-i',('"'+$Key+'"')) + $SshCommon[2..($SshCommon.Length-1)] + @('-N', '-L', "${DashboardPort}:127.0.0.1:${DashboardPort}", $Target)) -PassThru -WindowStyle Hidden
     Set-Content -LiteralPath $TunnelPidFile -Value $proc.Id
     Start-Sleep -Seconds 2
 }
+$state = Invoke-RestMethod "http://127.0.0.1:$DashboardPort/api/state" -TimeoutSec 5
+if ($state.controller.active_policy -ne $Policy -or $state.network.counts.discovered_hosts -ne 15 -or !$state.controller.healthy) { throw 'Live controller verification failed.' }
 if (-not $NoBrowser) { Start-Process "http://127.0.0.1:$DashboardPort/" }
 Write-Host ''
 Write-Host 'SDN Campus Network is running.' -ForegroundColor Green

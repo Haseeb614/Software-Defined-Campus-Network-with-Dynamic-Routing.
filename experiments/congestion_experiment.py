@@ -82,7 +82,6 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
             "host discovery",
         )
         foreground = traffic.start_ping("h1", "h13", interval=0.05, count=max(200, duration * 30))
-        background = traffic.start_udp("h2", "h14", "45M", duration, 5301)
         source, destination = network.get("h1"), network.get("h13")
         snapshot = wait_for(
             state_file,
@@ -93,6 +92,7 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
         initial_route = find_route(snapshot, source.IP(), destination.IP())
         report["initial_path"] = initial_route["path"]
         report["initial_cost"] = initial_route["cost"]
+        background = traffic.start_udp("h2", "h14", "45M", duration, 5301)
         max_utilization = 0.0
         health_states: set[str] = set()
         route_change = None
@@ -115,7 +115,8 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
                 break
             time.sleep(0.2)
         traffic.stop(background.session_id)
-        congestion = read_state(state_file)
+        traffic.wait(foreground.session_id, timeout=duration + 5)
+        report["iperf_bps"] = read_state(Path(background.output_path)).get("end", {}).get("sum", {}).get("bits_per_second")
         report.update(
             max_observed_utilization=max_utilization,
             observed_link_health=sorted(health_states),
@@ -123,7 +124,7 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
             route_changed=route_change is not None,
             congestion_path=route_change["path"] if route_change else None,
             congestion_cost=route_change["cost"] if route_change else None,
-            reroute_seconds=(route_change_time - foreground.started_at) if route_change_time else None,
+            reroute_seconds=(route_change_time - background.started_at) if route_change_time else None,
             foreground_packet_loss_percent=parse_loss(foreground.output_path),
             background_udp=traffic.sessions[background.session_id].__dict__,
         )
@@ -132,7 +133,9 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
                 max_utilization >= float(config.get("monitoring", {}).get("congestion_threshold", 0.80)),
                 report["congestion_detected"],
                 report["route_changed"],
-                report["foreground_packet_loss_percent"] is not None,
+                report["foreground_packet_loss_percent"] == 0,
+                background.exit_codes == [0, 0],
+                bool(report["iperf_bps"]),
             )
         )
     except Exception as exc:

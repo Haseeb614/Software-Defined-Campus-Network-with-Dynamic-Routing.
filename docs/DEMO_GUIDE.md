@@ -4,11 +4,19 @@ The presentation path is designed for 5–10 minutes. The Windows launcher start
 
 ## Start and normal operation
 
-1. Double-click `RUN_SDN_PROJECT.bat`.
+1. After updating Windows files, synchronize once from the repository with `powershell -ExecutionPolicy Bypass -File scripts/sync_to_vm.ps1`. Double-click `RUN_SDN_PROJECT.bat`.
 2. Open the browser page that appears, or browse to `http://127.0.0.1:8080/`.
 3. Point out the eight blue switches, fifteen green hosts, link status, selected policy, controller health, and live route table.
 
+If the summary says `Hosts discovered: 0/15`, double-click `DISCOVER_HOSTS.bat`
+and refresh after a few seconds. It sends `pingall` to the guest Mininet
+console; host discovery occurs when those packets generate OpenFlow Packet-In
+events.
+
 Suggested words: “The dashboard is a read-only view of the controller’s runtime state. It is not a mock-up: the state file is written by the running OS-Ken controller.”
+
+If Windows reports `Load key ... Permission denied`, run
+`FIX_SSH_KEY_PERMISSIONS.bat` once, then run `RUN_SDN_PROJECT.bat` again.
 
 ## Baseline and dynamic policy
 
@@ -16,7 +24,7 @@ Run `RUN_DEMO.bat` and choose **2** or **3**. The launcher restarts the guest wi
 
 ## Link-failure recovery
 
-In an SSH session to the VM, run:
+Stop the live platform first with `STOP_SDN_PROJECT.bat`. This test creates its own network. In an SSH session to the VM, run:
 
 ```bash
 cd ~/SDN-Campus-Network

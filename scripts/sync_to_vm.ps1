@@ -19,7 +19,7 @@ if (-not (Test-Path -LiteralPath $IdentityFile)) { throw "SSH key not found: $Id
 
 $sshArgs = @(
     '-i', $IdentityFile, '-p', $Port,
-    '-o', 'StrictHostKeyChecking=accept-new',
+    '-o', 'StrictHostKeyChecking=yes',
     '-o', $KnownHostsOption,
     $Target, "mkdir -p ~/SDN-Campus-Network/configs && for d in controller topology routing monitoring experiments dashboard scripts tests configs; do if [ -d ~/SDN-Campus-Network/`$d ]; then sudo chown -R sdnlab:sdnlab ~/SDN-Campus-Network/`$d; find ~/SDN-Campus-Network/`$d -type d -exec chmod u+rwx '{}' + 2>/dev/null || true; fi; done"
 )
@@ -28,8 +28,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Unable to create guest project directory.' }
 
 $scpArgs = @(
     '-i', $IdentityFile, '-P', $Port,
-    '-o', 'StrictHostKeyChecking=no',
-    '-o', 'UserKnownHostsFile=NUL', '-o', 'LogLevel=ERROR', '-r',
+    '-o', 'StrictHostKeyChecking=yes',
+    '-o', $KnownHostsOption, '-o', 'LogLevel=ERROR', '-r',
     (Join-Path $ProjectDir 'controller'),
     (Join-Path $ProjectDir 'topology'),
     (Join-Path $ProjectDir 'routing'),
@@ -46,7 +46,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Project synchronization failed.' }
 
 $chmodArgs = @(
     '-i', $IdentityFile, '-p', $Port,
-    '-o', 'StrictHostKeyChecking=accept-new',
+    '-o', 'StrictHostKeyChecking=yes',
     '-o', $KnownHostsOption,
     $Target, "chmod u+x ~/SDN-Campus-Network/scripts/*.sh 2>/dev/null || true"
 )
@@ -61,8 +61,8 @@ $configFiles = @(
 )
 $configScpArgs = @(
     '-i', $IdentityFile, '-P', $Port,
-    '-o', 'StrictHostKeyChecking=no',
-    '-o', 'UserKnownHostsFile=NUL', '-o', 'LogLevel=ERROR'
+    '-o', 'StrictHostKeyChecking=yes',
+    '-o', $KnownHostsOption, '-o', 'LogLevel=ERROR'
 ) + $configFiles + @("${Target}:~/SDN-Campus-Network/configs/")
 scp @configScpArgs
 if ($LASTEXITCODE -ne 0) { throw 'Configuration synchronization failed.' }
@@ -71,8 +71,8 @@ $lockFile = Join-Path $ProjectDir 'configs\requirements.lock.txt'
 if (Test-Path -LiteralPath $lockFile) {
     $lockScpArgs = @(
         '-i', $IdentityFile, '-P', $Port,
-        '-o', 'StrictHostKeyChecking=no',
-        '-o', 'UserKnownHostsFile=NUL', '-o', 'LogLevel=ERROR',
+        '-o', 'StrictHostKeyChecking=yes',
+        '-o', $KnownHostsOption, '-o', 'LogLevel=ERROR',
         $lockFile, "${Target}:~/SDN-Campus-Network/configs/requirements.lock.txt"
     )
     scp @lockScpArgs
