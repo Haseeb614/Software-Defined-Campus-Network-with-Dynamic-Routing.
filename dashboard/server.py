@@ -15,6 +15,38 @@ HTML = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
 class DashboardHandler(BaseHTTPRequestHandler):
     state_path: Path
 
+    def do_POST(self):
+        host = self.headers.get("Host")
+        if (self.path != "/api/control" or not host or
+                host.split(":")[0] not in ("localhost", "127.0.0.1") or
+                self.headers.get("Origin") != "http://" + host or
+                self.headers.get("Content-Type") != "application/json"):
+            return self.send_error(403)
+        try:
+            from experiments.studio import request
+            size = int(self.headers.get("Content-Length", 0))
+            if not 0 < size <= 512:
+                raise ValueError("Invalid request length")
+            data = json.loads(self.rfile.read(size))
+            if isinstance(data, dict) and data.get("action") == "policy":
+                mode = data.get("mode")
+                if mode not in ("baseline", "dynamic", "manual-s1", "manual-s2", "manual-s3"):
+                    raise ValueError("Invalid policy")
+                request({"action": "status"})
+                file = self.state_path.parent.parent / "logs/studio-mode"
+                file.write_text(mode)
+                result = {"state": "Policy requested"}
+            else:
+                result = request(data)
+        except (ValueError, OSError, AttributeError) as exc:
+            result = {"error": str(exc)}
+        payload = json.dumps(result).encode()
+        self.send_response(400 if "error" in result else 200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         if parsed.path == "/":

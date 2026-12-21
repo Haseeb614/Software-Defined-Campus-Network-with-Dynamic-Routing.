@@ -28,6 +28,11 @@ def campus_profile(path):
     import os
     topology = load_yaml(path)
     profile = os.getenv("CAMPUS_PROFILE")
+    if profile == "studio":
+        topology["name"] = "campus-studio"
+        for access, core, port in [(4,3,6), (5,3,7), (6,2,7), (7,1,6), (8,1,7)]:
+            topology["links"].append(dict(a=f"s{access}", b=f"s{core}", a_port=6,
+                                          b_port=port, kind="uplink", bandwidth_mbps=25, delay_ms=5))
     if profile in ("lab5", "lab1"):
         for link in topology["links"]:
             if link["kind"] == "uplink":

@@ -19,4 +19,4 @@ for _ in {1..30}; do
   sleep 1
 done
 nc -z 127.0.0.1 6653 || { echo "controller did not open port 6653" >&2; exit 1; }
-sudo -E env PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m topology.network_builder
+sudo -E env CAMPUS_PROFILE="${CAMPUS_PROFILE:-standard}" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m topology.network_builder

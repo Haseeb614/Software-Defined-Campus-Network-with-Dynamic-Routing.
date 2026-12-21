@@ -15,6 +15,7 @@ stop)
 start)
   [[ $2 == dynamic || $2 == baseline ]]
   if nc -z 127.0.0.1 6653; then echo 'Controller port occupied'; exit 1; fi
+  export CAMPUS_PROFILE=studio
   screen -dmS sdn-dashboard bash scripts/start_dashboard.sh --port "$3"
   screen -dmS sdn-campus -L -Logfile logs/platform-live.log bash scripts/start_project.sh "$2" ;;
 discover) ;;
@@ -31,7 +32,7 @@ for _ in range(90):
         continue
     data = json.loads(state.read_text())
     counts = data["network"]["counts"]
-    if counts["discovered_directed_links"] != 26 or counts["connected_switches"] != 8:
+    if counts["discovered_directed_links"] != 36 or counts["connected_switches"] != 8:
         continue
     if not sent:
         subprocess.run(["screen","-S","sdn-campus","-p","0","-X","stuff","pingall\r"],check=True)

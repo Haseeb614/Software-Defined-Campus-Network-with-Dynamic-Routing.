@@ -17,14 +17,35 @@ text{text-anchor:middle;font-weight:650;font-size:15px;fill:#28415f}
 #events{border-top:1px solid #dee6ef;padding-top:12px;max-height:230px;overflow:auto}
 .scroll{overflow:auto;max-height:320px}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:left;padding:9px;border-bottom:1px solid #edf2f7}th{position:sticky;top:0;background:#f6f9fc}meter{width:100px;accent-color:teal}
 @media(max-width:900px){.grid{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article,section{padding:12px}main,#stats{gap:10px}article b{font-size:22px}small{font-size:10px}main{grid-template-columns:minmax(0,1fr)}}
+#studio{border-top:4px solid #167d78}#studio select,#studio input{width:100%;min-width:0;padding:9px;border:1px solid #cfdae7;border-radius:8px;font:inherit}
+#studio label{flex:1;min-width:110px;font-size:13px;color:#425870}
+#studio .row{align-items:end;margin-top:12px}
+#studio button{background:#1753b7;color:white}#studio #stop{background:#a53343}
+#studio output{font-weight:650;color:#135c60}#studio svg{height:65px;background:#eef6f9}
+.departments{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-size:12px;color:#29547a}
 </style>
 <header><nav><h1>SDN Campus Network</h1><span id="status">Connecting</span></nav></header>
 <main>
 <div class="row"><h2 id="policy"></h2><div id="controls" hidden><button id="before">Before failure</button> <button id="after">After rerouting</button></div></div>
 <div id="stats"></div>
+<section hidden id="studio">
+<div class="row"><h2>Traffic lab</h2><output id="session">Connecting</output></div>
+<div class="row">
+<label>Source<select id="src"></select></label><label>Destination<select id="dst"></select></label>
+<label>UDP · Kbps<input type="number" id="rate" min="1" max="5000" value="940"></label>
+<label>Seconds<input type="number" id="seconds" min="1" max="60" value="20"></label>
+<button id="start">Start traffic</button><button id="stop">Stop</button></div>
+<p id="meter"></p>
+<svg viewBox="0 0 600 65" preserveAspectRatio="none"><polyline id="trace" stroke="#087f70" fill="none" stroke-width="3"/></svg>
+<div class="row"><label>Routing mode<select id="mode"><option value="dynamic">Dynamic · load aware</option><option value="baseline">Baseline · fewest hops</option>
+<option value="manual-s1">Manual · via s1</option><option value="manual-s2">Manual · via s2</option><option value="manual-s3">Manual · via s3</option></select></label>
+<button id="apply">Apply routing</button><span id="feedback" role="status"></span></div>
+<p>Manual mode sends interdepartment traffic through the selected core. If the path fails, the controller uses an available shortest path.</p>
+</section>
 <div class="grid"><section><h2>Campus topology</h2>
 <p>Blue shows the selected path. Green hosts have been discovered. Dashed red marks a failed link.</p>
 <svg id="map" viewBox="0 0 800 385" role="img" aria-label="Campus switches and attached hosts"></svg>
+<div class="departments"><b>Computer Science</b><b>AI Lab</b><b>Administration</b><b>Library</b><b>Data Center</b></div>
 </section>
 <section><h2>Route explorer</h2><p id="count"></p><select id="routes" aria-label="Select route"></select><div id="path"></div><div id="events"></div></section></div>
 <section><h2>Directional links</h2><p id="note"></p><div class="scroll"><table><thead><tr><th>From → To</th><th>Capacity</th><th>Utilization</th><th>State</th></tr></thead><tbody id="links"></tbody></table></div></section>
@@ -59,7 +80,17 @@ function draw(path){
   }
   for(const [k,color] of [...edges].sort((a,b)=>Number(chosen.includes(a[0]))-Number(chosen.includes(b[0])))){
     const [a,b]=k.split('-')
-    line(pos[a],pos[b],color,color==='#a8bbce'?2:5,color==='#ce3543'?'9 5':'')
+    line(pos[a],pos[b],color,color==='#a8bbce'?1.5:5,color==='#ce3543'?'9 5':'')
+    if(chosen.includes(k)&&!recording){
+      const [x,y]=pos[a],[u,v]=pos[b]
+      const dot=shape('circle',{r:5,fill:'#08bca5'})
+      if(trafficRunning && $('routes').value===selectedPair()){
+        const rev=path.indexOf(+a)>path.indexOf(+b)
+        const m=shape('animateMotion',{path:rev?'M'+u+' '+v+' L'+x+' '+y:'M'+x+' '+y+' L'+u+' '+v,dur:'0.9s',repeatCount:'indefinite'})
+        dot.append(m)
+        m.beginElement?.()
+      }else dot.remove()
+    }
   }
   for(const h of net.hosts){
     const x=pos[h.dpid][0]+(h.port-4)*47
@@ -140,13 +171,60 @@ function replay(flag){
   }
   render(s)
 }
+let trafficRunning=false,historyPoints=[]
+const selectedPair=()=> '10.0.0.'+$('src').value+' → 10.0.0.'+$('dst').value
+async function control(action){
+  try{
+    const body={action,mode:$('mode').value,src:+$('src').value,dst:+$('dst').value,rate:+$('rate').value,seconds:+$('seconds').value}
+    const response=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    const info=await response.json()
+    if(info.error)throw Error(info.error)
+    if(action!=='status')$('feedback').textContent=info.state
+    if(action==='policy')return
+    trafficRunning=info.state==='Running'
+    $('session').textContent=info.state+(info.src?' · h'+info.src+' → h'+info.dst+' · '+info.rate+' Kbps':'')+(info.bps?' · measured '+Math.round(info.bps/1000)+' Kbps':'')
+    for(const id of ['src','dst','rate','seconds','start'])$(id).disabled=trafficRunning
+    if(trafficRunning){
+      $('src').value=info.src
+      $('dst').value=info.dst
+      $('routes').value=selectedPair()
+      route()
+    }
+  }catch(e){$('feedback').textContent=e.message}
+}
+function studio(s){
+  $('studio').hidden=false
+  if(!$('src').options.length){
+    for(const id of ['src','dst'])for(const h of [...s.network.hosts].sort((a,b)=>a.port-b.port||a.dpid-b.dpid)){
+      $(id).add(new Option(h.name+' · '+h.segment,h.name.slice(1)))
+    }
+    $('src').value='1'
+    $('dst').value='13'
+    $('mode').value=s.controller.active_policy
+    $('start').onclick=()=>control('start')
+    $('stop').onclick=()=>control('stop')
+    $('apply').onclick=()=>control('policy')
+    $('studio').hidden=false
+  }
+  const peak=s.network.links.filter(l=>!l.telemetry_stale&&l.measured_rate_bps!=null).sort((a,b)=>b.measured_rate_bps-a.measured_rate_bps)[0]
+  if(!peak){$('meter').textContent='Waiting for port measurements';return}
+  const rate=peak.measured_rate_bps/1000
+  historyPoints.push(rate)
+  historyPoints=historyPoints.slice(-45)
+  const max=Math.max(100,...historyPoints)
+  $('meter').textContent='Busiest campus link · s'+peak.source+' → s'+peak.destination+' · '+rate.toFixed(1)+' Kbps · last 45 readings · peak '+max.toFixed(0)+' Kbps scale'
+  $('trace').setAttribute('points',historyPoints.map((v,i)=>[600-(historyPoints.length-1-i)*13,62-v/max*58].join(',')).join(' '))
+}
 async function refresh(){
   try{
     const s=await (await fetch('/api/state')).json()
     if(!s.controller.healthy)throw Error()
     s.messages=(s.recent_events||[]).filter(e=>/link|route|fail/.test(e.event_type)).slice(-5).reverse().map(e=>e.timestamp.slice(11,19)+' UTC · '+e.event_type.replaceAll('_',' ')+' '+(e.affected_links||[]).join(' '))
     render(s)
+    studio(s)
+    await control('status')
   }catch{
+    $('studio').hidden=true
     render({controller:{},network:{counts:{},links:[],hosts:[],switches:[]},active_paths:[],messages:['Waiting for a fresh controller update.']})
   }
   setTimeout(refresh,1000)

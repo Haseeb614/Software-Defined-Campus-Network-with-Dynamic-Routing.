@@ -71,7 +71,8 @@ def main() -> int:
     parser.add_argument("--export")
     parser.add_argument("--no-cli", action="store_true")
     args = parser.parse_args()
-    config = load_yaml(args.config)
+    from topology.config_loader import campus_profile
+    config = campus_profile(args.config)
     summary = validate_topology(config, require_campus=Path(args.config).name == "campus_network.yaml")
     print(json.dumps(summary, sort_keys=True))
     if args.export:
@@ -82,7 +83,12 @@ def main() -> int:
     try:
         network.start()
         if not args.no_cli:
-            CLI(network)
+            if config.get("name") == "campus-studio":
+                from experiments.studio import serve
+                with serve(network):
+                    CLI(network)
+            else:
+                CLI(network)
     finally:
         network.stop()
     return 0

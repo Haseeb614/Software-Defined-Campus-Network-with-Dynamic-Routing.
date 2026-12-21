@@ -27,3 +27,19 @@ class BaselinePolicy:
 
     def path_cost(self, graph: nx.DiGraph, path: tuple[int, ...]) -> float:
         return max(0, len(path) - 1) * self.link_cost
+
+
+class ManualPolicy(BaselinePolicy):
+    """Pin cross-department paths to one core, with fallback on failure."""
+
+    def __init__(self, core):
+        super().__init__()
+        if core not in (1, 2, 3):
+            raise ValueError("Invalid campus core")
+        self.core = core
+        self.name = f"manual-s{core}"
+
+    def calculate(self, graph, source, destination):
+        if source != destination and graph.has_edge(source, self.core) and graph.has_edge(self.core, destination):
+            return RouteDecision((source, self.core, destination), 2.0, self.name, "manual-core")
+        return super().calculate(graph, source, destination)

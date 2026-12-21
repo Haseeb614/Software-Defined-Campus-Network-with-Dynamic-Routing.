@@ -20,7 +20,7 @@ from controller.network_state import NetworkState
 from controller.packet_handler import PacketHandler
 from monitoring.event_store import EventStore
 from monitoring.port_monitor import PortMonitor
-from routing.baseline import BaselinePolicy
+from routing.baseline import BaselinePolicy, ManualPolicy
 from routing.cost_model import DynamicCostConfig
 from routing.dynamic import DynamicPolicy
 from routing.route_manager import ActiveRouteManager
@@ -37,9 +37,7 @@ class CampusController(app_manager.OSKenApp):
         config = project_config(root)
         validate_topology(config["topology"], require_campus=Path(root / "configs/campus_network.yaml").exists())
         policy_name = os.environ.get("CAMPUS_POLICY", config["routing"].get("active_policy", "baseline")).lower()
-        if policy_name == "baseline":
-            policy = BaselinePolicy(float(config["routing"]["baseline"].get("link_cost", 1.0)))
-        elif policy_name == "dynamic":
+        if policy_name in ("dynamic", "baseline"):
             dynamic = config["routing"]["dynamic"]
             weights = dynamic["weights"]
             policy = DynamicPolicy(
@@ -56,6 +54,13 @@ class CampusController(app_manager.OSKenApp):
             )
         else:
             raise ValueError(f"unsupported CAMPUS_POLICY {policy_name!r}")
+        self.policies = {"dynamic": policy, "baseline": BaselinePolicy(config["routing"]["baseline"]["link_cost"])}
+        for core in (1, 2, 3):
+            manual = ManualPolicy(core)
+            self.policies[manual.name] = manual
+        policy = self.policies[policy_name]
+        self.mode_file = root / "logs/studio-mode"
+        self.mode_version = time.time_ns()
         self.policy_name = policy_name
         self.interval = float(config["monitoring"]["interval_seconds"])
         self.state = NetworkState(config["topology"])
@@ -178,6 +183,15 @@ class CampusController(app_manager.OSKenApp):
 
     def _monitor_loop(self) -> None:
         while True:
+            if os.getenv("CAMPUS_PROFILE") == "studio" and self.mode_file.exists():
+                version = self.mode_file.stat().st_mtime_ns
+                if version > self.mode_version:
+                    requested = self.mode_file.read_text().strip()
+                    if requested in self.policies:
+                        self.policy_name = requested
+                        self.routes.policy = self.policies[requested]
+                        self.routes.reconsider("operator", failure=True)
+                        self.mode_version = version
             for datapath in list(self.state.datapaths.values()):
                 parser = datapath.ofproto_parser
                 datapath.send_msg(parser.OFPPortStatsRequest(datapath, 0, datapath.ofproto.OFPP_ANY))
