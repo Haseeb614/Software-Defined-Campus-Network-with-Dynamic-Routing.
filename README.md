@@ -6,6 +6,15 @@ development utilities. The Phase 2-4 campus, controller, routing, monitoring,
 recovery core, graphical dashboard, one-click launcher, demonstration guide,
 and final documentation package are implemented.
 
+## Presentation without a VM
+
+Open [OPEN_DEMO.html](OPEN_DEMO.html) in a browser and select **After rerouting**.
+This self-contained view uses the recorded Phase 4 failure test and the campus
+configuration. Only the initial directional utilization was recorded. Rebuild
+with `python scripts/export_replay.py` using Python with PyYAML installed.
+The live server uses the same [dashboard template](dashboard/index.html).
+Sync the dashboard directory before starting the guest.
+
 ## Host and VM layout
 
 - Host: Windows 10 x64, VirtualBox 7.2, Windows OpenSSH, Git, VS Code, Wireshark

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SDN Campus Dashboard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f7;color:#172b46;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#10243e;color:white}nav,main{max-width:1320px;margin:auto;padding:22px 4%}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:-.6px}h2{font-size:17px}small,#status{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase}
+#status{color:#ffda92}#status.live{color:#68e7ca}
+section,article{background:white;border:1px solid #dce4ee;border-radius:16px;padding:20px;box-shadow:0 3px 9px #132e4910;min-width:0}
+main,#stats,.grid{display:grid;gap:16px}#stats{grid-template-columns:repeat(4,1fr)}article b{display:block;font-size:27px;letter-spacing:-1px}
+.grid{grid-template-columns:2.4fr 1fr}small,p,summary{color:#566b82}p{font-size:14px;margin:8px 0 14px}
+button,select{font:inherit;color:inherit;background:#f2f6fb;border:1px solid #d8e2ee;border-radius:9px;padding:9px;cursor:pointer;max-width:100%}
+button[aria-pressed=true]{background:#1753b7;color:white}select{width:100%}
+svg{width:100%;display:block;background:radial-gradient(#d9e3ee 1px,transparent 1px) 0 0/16px 16px;border-radius:10px}
+text{text-anchor:middle;font-weight:650;font-size:15px;fill:#28415f}
+#path{font-weight:700;color:#1753b7;font-size:21px;margin:16px 0}
+#events{border-top:1px solid #dee6ef;padding-top:12px;max-height:230px;overflow:auto}
+.scroll{overflow:auto;max-height:320px}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:left;padding:9px;border-bottom:1px solid #edf2f7}th{position:sticky;top:0;background:#f6f9fc}meter{width:100px;accent-color:teal}
+@media(max-width:900px){.grid{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}article,section{padding:12px}main,#stats{gap:10px}article b{font-size:22px}small{font-size:10px}main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header><nav><h1>SDN Campus Network</h1><span id="status">Connecting</span></nav></header>
+<main>
+<div class="row"><h2 id="policy"></h2><div id="controls" hidden><button id="before">Before failure</button> <button id="after">After rerouting</button></div></div>
+<div id="stats"></div>
+<div class="grid"><section><h2>Campus topology</h2>
+<p>Blue shows the selected path. Green hosts have been discovered. Dashed red marks a failed link.</p>
+<svg id="map" viewBox="0 0 800 385" role="img" aria-label="Campus switches and attached hosts"></svg>
+</section>
+<section><h2>Route explorer</h2><p id="count"></p><select id="routes" aria-label="Select route"></select><div id="path"></div><div id="events"></div></section></div>
+<section><h2>Directional links</h2><p id="note"></p><div class="scroll"><table><thead><tr><th>From → To</th><th>Capacity</th><th>Utilization</th><th>State</th></tr></thead><tbody id="links"></tbody></table></div></section>
+</main>
+<script>
+const recording={"state": {"network": {"counts": {"connected_switches": 8, "discovered_directed_links": 26, "discovered_hosts": 15}, "links": [{"source": 1, "destination": 2, "operational": true, "bandwidth_mbps": 100, "smoothed_utilization": 2.8744412103819595e-06}, {"source": 2, "destination": 1, "operational": true, "bandwidth_mbps": 100, "smoothed_utilization": 1.4850196904599684e-06}, {"source": 2, "destination": 3, "operational": true, "bandwidth_mbps": 100, "smoothed_utilization": 1.482910977526353e-06}, {"source": 3, "destination": 2, "operational": true, "bandwidth_mbps": 100, "smoothed_utilization": 2.292262443240442e-06}, {"source": 3, "destination": 1, "operational": true, "bandwidth_mbps": 100, "smoothed_utilization": 1.3648835954861185e-06}, {"source": 1, "destination": 3, "operational": true, "bandwidth_mbps": 100, "smoothed_utilization": 3.3040550286904303e-06}, {"source": 4, "destination": 1, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 2.7092638178194175e-06}, {"source": 1, "destination": 4, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 6.608338656048469e-06}, {"source": 4, "destination": 2, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 1.6108925575556054e-05}, {"source": 2, "destination": 4, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 1.37491952283331e-05}, {"source": 5, "destination": 1, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 6.62903241856664e-06}, {"source": 1, "destination": 5, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 6.60697029375759e-06}, {"source": 5, "destination": 2, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 6.649623428292639e-06}, {"source": 2, "destination": 5, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 3.5428215904069336e-06}, {"source": 6, "destination": 1, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 3.272615981586277e-06}, {"source": 1, "destination": 6, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 6.320933664736201e-06}, {"source": 6, "destination": 3, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 6.330964428261768e-06}, {"source": 3, "destination": 6, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 6.282821234662182e-06}, {"source": 7, "destination": 2, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 4.577161868606873e-06}, {"source": 2, "destination": 7, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 3.539548598327385e-06}, {"source": 7, "destination": 3, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 4.5764978503672055e-06}, {"source": 3, "destination": 7, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 2.436401109615473e-06}, {"source": 8, "destination": 2, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 1.448581298587922e-05}, {"source": 2, "destination": 8, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 1.375514647436203e-05}, {"source": 8, "destination": 3, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 6.437993196312129e-06}, {"source": 3, "destination": 8, "operational": true, "bandwidth_mbps": 50, "smoothed_utilization": 3.4744591420847496e-06}], "switches": [{"dpid_decimal": 1, "connected": true}, {"dpid_decimal": 2, "connected": true}, {"dpid_decimal": 3, "connected": true}, {"dpid_decimal": 4, "connected": true}, {"dpid_decimal": 5, "connected": true}, {"dpid_decimal": 6, "connected": true}, {"dpid_decimal": 7, "connected": true}, {"dpid_decimal": 8, "connected": true}], "hosts": [{"name": "h1", "dpid": 4, "port": 3, "discovered": true}, {"name": "h2", "dpid": 4, "port": 4, "discovered": true}, {"name": "h3", "dpid": 4, "port": 5, "discovered": true}, {"name": "h4", "dpid": 5, "port": 3, "discovered": true}, {"name": "h5", "dpid": 5, "port": 4, "discovered": true}, {"name": "h6", "dpid": 5, "port": 5, "discovered": true}, {"name": "h7", "dpid": 6, "port": 3, "discovered": true}, {"name": "h8", "dpid": 6, "port": 4, "discovered": true}, {"name": "h9", "dpid": 6, "port": 5, "discovered": true}, {"name": "h10", "dpid": 7, "port": 3, "discovered": true}, {"name": "h11", "dpid": 7, "port": 4, "discovered": true}, {"name": "h12", "dpid": 7, "port": 5, "discovered": true}, {"name": "h13", "dpid": 8, "port": 3, "discovered": true}, {"name": "h14", "dpid": 8, "port": 4, "discovered": true}, {"name": "h15", "dpid": 8, "port": 5, "discovered": true}]}, "controller": {"active_policy": "dynamic"}, "active_paths": [{"source_ip": "10.0.0.1", "destination_ip": "10.0.0.13", "path": [4, 2, 8]}], "messages": ["Select After rerouting to inspect the recorded s4 to s2 failure.", "This replay shows link failure recovery. Congestion rerouting remains unverified."]}, "date": "2026-12-18", "failure": {"failed_link": [4, 2], "previous_path": [4, 2, 8], "replacement_path": [4, 1, 3, 8], "recovery_seconds": 0.8437743739999632, "post_recovery_ping_loss_percent": 0.0}}
+const $=id=>document.getElementById(id)
+let after=false,state
+const key=(a,b)=>[a,b].sort().join('-')
+const pair=r=>r.source_ip+' → '+r.destination_ip
+function draw(path){
+  const map=$('map'),net=state.network
+  map.replaceChildren()
+  function shape(tag,attrs,label){
+    const el=document.createElementNS(map.namespaceURI,tag)
+    for(const [name,val] of Object.entries(attrs))el.setAttribute(name,val)
+    if(label)el.textContent=label
+    map.append(el)
+    return el
+  }
+  const pos={1:[155,115],2:[400,42],3:[645,115]}
+  for(let i=4;i<=8;i++)pos[i]=[80+(i-4)*160,242]
+  function line([x1,y1],[x2,y2],stroke,width,dash=''){
+    shape('line',{x1,y1,x2,y2,stroke,'stroke-width':width,'stroke-dasharray':dash})
+  }
+  const chosen=path.slice(1).map((v,i)=>key(path[i],v))
+  const edges=new Map()
+  for(const l of net.links){
+    const k=key(l.source,l.destination)
+    const color=!l.operational?'#ce3543':l.health?.includes('congested')?'#df7900':chosen.includes(k)?'#2165ed':'#a8bbce'
+    if(!edges.has(k)||color!=='#a8bbce')edges.set(k,color)
+  }
+  for(const [k,color] of [...edges].sort((a,b)=>Number(chosen.includes(a[0]))-Number(chosen.includes(b[0])))){
+    const [a,b]=k.split('-')
+    line(pos[a],pos[b],color,color==='#a8bbce'?2:5,color==='#ce3543'?'9 5':'')
+  }
+  for(const h of net.hosts){
+    const x=pos[h.dpid][0]+(h.port-4)*47
+    line(pos[h.dpid],[x,324],'#afc1d4',2)
+    const color=h.discovered?'#087f70':'#8092a6'
+    shape('rect',{x:x-14,y:314,width:28,height:19,rx:4,fill:color})
+    line([x-8,337],[x+8,337],color,3)
+    shape('text',{x,y:359},h.name)
+  }
+  for(const sw of net.switches){
+    const d=sw.dpid_decimal,[x,y]=pos[d]
+    shape('rect',{x:x-28,y:y-20,width:56,height:40,rx:10,fill:!sw.connected?'#8496a9':path.includes(d)?'#1753c5':'#203c59'})
+    shape('text',{x,y:y+5,style:'fill:white'},'s'+d)
+  }
+}
+function route(){
+  const path=state.active_paths.find(r=>pair(r)===$('routes').value)?.path||[]
+  $('path').textContent=path.map(d=>'s'+d).join(' → ')
+  draw(path)
+}
+function render(s){
+  state=s
+  const net=s.network,c=net.counts,live=s.controller.healthy&&!recording
+  $('status').textContent=recording?'Recorded experiment · '+recording.date:live?'● Live controller':'Controller unavailable'
+  $('status').className=live?'live':''
+  $('policy').textContent=(s.controller.active_policy||'Unknown').toUpperCase()+' routing'
+  $('stats').replaceChildren()
+  for(const [title,value] of [['Switches',c.connected_switches],['Hosts learned',c.discovered_hosts],['Link directions',net.links.filter(l=>l.operational).length],['Congested',net.links.filter(l=>l.health?.includes('congested')).length]]){
+    const box=document.createElement('article')
+    box.innerHTML='<small>'+title+'</small><b></b>'
+    box.lastChild.textContent=(!recording&&!live)||(title==='Congested'&&!net.links.some(l=>l.health&&l.health!=='unknown'))?'—':value
+    $('stats').append(box)
+  }
+  const select=$('routes'),prev=select.value,options=s.active_paths.map(pair)
+  if(JSON.stringify(options)!==select.dataset.items){
+    select.replaceChildren(...options.map(v=>new Option(v,v)))
+    select.dataset.items=JSON.stringify(options)
+    if(options.includes(prev))select.value=prev
+  }
+  select.hidden=!options.length
+  $('count').textContent=recording?'Recorded probe · h1 to h13':options.length+' controller routes'
+  route()
+  $('events').replaceChildren()
+  for(const msg of s.messages){
+    const p=document.createElement('p')
+    p.textContent=msg
+    $('events').append(p)
+  }
+  $('links').replaceChildren()
+  $('note').textContent=recording&&after?'Only the initial utilization was recorded. Link states reflect the failure scenario.':'Smoothed utilization by direction. A dash means no measurement.'
+  for(const l of net.links){
+    const row=$('links').insertRow(),u=l.smoothed_utilization
+    row.insertCell().textContent='s'+l.source+' → s'+l.destination
+    row.insertCell().textContent=l.bandwidth_mbps+' Mbps'
+    const cell=row.insertCell()
+    if(u!=null){
+      const bar=document.createElement('meter')
+      bar.value=u
+      cell.append(bar,' '+(100*u).toFixed(3)+'%')
+    }else cell.textContent='—'
+    row.insertCell().textContent=!l.operational?'Failed':l.health||'Up'
+  }
+}
+function replay(flag){
+  after=flag
+  const f=recording.failure
+  $('controls').hidden=false
+  $('before').setAttribute('aria-pressed',!flag)
+  $('after').setAttribute('aria-pressed',flag)
+  const s=structuredClone(recording.state)
+  if(flag){
+    for(const l of s.network.links){
+      l.operational=key(l.source,l.destination)!==key(...f.failed_link)
+      l.smoothed_utilization=null
+    }
+    s.active_paths[0].path=f.replacement_path
+    s.messages=['s4 → s2 failed',f.recovery_seconds.toFixed(3)+' seconds to change route',f.post_recovery_ping_loss_percent+'% ping loss after recovery']
+  }
+  render(s)
+}
+async function refresh(){
+  try{
+    const s=await (await fetch('/api/state')).json()
+    if(!s.controller.healthy)throw Error()
+    s.messages=(s.recent_events||[]).filter(e=>/link|route|fail/.test(e.event_type)).slice(-5).reverse().map(e=>e.timestamp.slice(11,19)+' UTC · '+e.event_type.replaceAll('_',' ')+' '+(e.affected_links||[]).join(' '))
+    render(s)
+  }catch{
+    render({controller:{},network:{counts:{},links:[],hosts:[],switches:[]},active_paths:[],messages:['Waiting for a fresh controller update.']})
+  }
+  setTimeout(refresh,1000)
+}
+$('routes').onchange=route
+$('before').onclick=()=>replay(false)
+$('after').onclick=()=>replay(true)
+if(recording)replay(false)
+else refresh()
+</script></html>
