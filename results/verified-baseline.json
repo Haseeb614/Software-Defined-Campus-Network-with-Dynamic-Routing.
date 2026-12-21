@@ -1,0 +1,143 @@
+{
+  "timestamp_utc": "2026-12-21T12:56:36.530437+00:00",
+  "policy": "baseline",
+  "profile": "lab1",
+  "offered_rate": "940K",
+  "duration_seconds": 11,
+  "initial_path": [
+    4,
+    2,
+    8
+  ],
+  "initial_cost": 2.0,
+  "rules_before": [
+    "cookie=0xca4d0000b4e752c8, duration=5.804s, table=0, n_packets=25, n_bytes=2450, idle_timeout=60, priority=100,ip,in_port=3,nw_src=10.0.0.1,nw_dst=10.0.0.13 actions=output:2"
+  ],
+  "samples": [
+    {
+      "timestamp": "2026-12-21T12:56:49.211383+00:00",
+      "bps": 4344.422176374123,
+      "capacity": 1.0,
+      "ewma": 0.00396400358998221,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:56:50.215137+00:00",
+      "bps": 3973.3650219464384,
+      "capacity": 1.0,
+      "ewma": 0.003967748162767901,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:56:51.234285+00:00",
+      "bps": 647473.5231092323,
+      "capacity": 1.0,
+      "ewma": 0.2613700581413537,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:56:52.264688+00:00",
+      "bps": 964569.8237476787,
+      "capacity": 1.0,
+      "ewma": 0.5426499643838837,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:56:53.272862+00:00",
+      "bps": 955435.0228356208,
+      "capacity": 1.0,
+      "ewma": 0.7077639877645785,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:56:54.282946+00:00",
+      "bps": 982647.430270431,
+      "capacity": 1.0,
+      "ewma": 0.8177173647669196,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:56:55.291934+00:00",
+      "bps": 976932.0301729612,
+      "capacity": 1.0,
+      "ewma": 0.8814032309293363,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:56:56.311858+00:00",
+      "bps": 976879.8078055228,
+      "capacity": 1.0,
+      "ewma": 0.9195938616798109,
+      "health": "congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:56:57.321065+00:00",
+      "bps": 965422.6133113048,
+      "capacity": 1.0,
+      "ewma": 0.9379253623324084,
+      "health": "congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:56:58.331050+00:00",
+      "bps": 963049.3990520597,
+      "capacity": 1.0,
+      "ewma": 0.947974977020269,
+      "health": "congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:56:59.339852+00:00",
+      "bps": 982162.7756554773,
+      "capacity": 1.0,
+      "ewma": 0.9616500964743523,
+      "health": "severely_congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:57:00.350806+00:00",
+      "bps": 970458.6185362559,
+      "capacity": 1.0,
+      "ewma": 0.9651735052991137,
+      "health": "severely_congested"
+    }
+  ],
+  "final_path": [
+    4,
+    2,
+    8
+  ],
+  "change_reason": null,
+  "rules_after": [
+    "cookie=0xca4d0000b4e752c8, duration=17.335s, table=0, n_packets=81, n_bytes=7938, idle_timeout=60, priority=100,ip,in_port=3,nw_src=10.0.0.1,nw_dst=10.0.0.13 actions=output:2"
+  ],
+  "post_load_probe": "PING 10.0.0.13 (10.0.0.13) 56(84) bytes of data.\r\n64 bytes from 10.0.0.13: icmp_seq=1 ttl=64 time=18.8 ms\r\n64 bytes from 10.0.0.13: icmp_seq=2 ttl=64 time=17.4 ms\r\n64 bytes from 10.0.0.13: icmp_seq=3 ttl=64 time=17.4 ms\r\n\r\n--- 10.0.0.13 ping statistics ---\r\n3 packets transmitted, 3 received, 0% packet loss, time 2002ms\r\nrtt min/avg/max/mdev = 17.369/17.870/18.837/0.683 ms\r\n",
+  "iperf_bps": 938447.8202846734,
+  "max_observed_utilization": 0.9651735052991137,
+  "observed_link_health": [
+    "congested",
+    "normal",
+    "severely_congested"
+  ],
+  "congestion_detected": true,
+  "route_changed": false,
+  "congestion_path": null,
+  "congestion_cost": null,
+  "reroute_seconds": null,
+  "foreground_packet_loss_percent": 0.0,
+  "background_udp": {
+    "session_id": "udp-2",
+    "kind": "udp",
+    "source": "h2",
+    "destination": "h14",
+    "port": 5301,
+    "offered_rate": "940K",
+    "started_at": 1095.677469132,
+    "output_path": "results/verified-baseline/udp-2-client.json",
+    "running": false,
+    "exit_codes": [
+      0,
+      0
+    ],
+    "cleanup_error": null
+  },
+  "passed": true,
+  "active_pids_after_cleanup": []
+}

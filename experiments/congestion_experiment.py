@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import os
+import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 from experiments.traffic_manager import TrafficManager
-from topology.config_loader import load_yaml
+from topology.config_loader import campus_profile
 from topology.network_builder import build_network
 
 
@@ -52,15 +54,19 @@ def parse_loss(path: str) -> float | None:
 
 
 def run(config_path: str, state_path: str, output_path: str, duration: int = 8) -> dict:
-    config = load_yaml(config_path)
+    config = campus_profile(config_path)
+    profile = os.getenv("CAMPUS_PROFILE", "standard")
+    rate = {"lab5": "4750K", "lab1": "940K"}.get(profile, "45000K")
+    policy = os.getenv("CAMPUS_POLICY", "dynamic")
     state_file = Path(state_path)
     output_directory = Path(output_path).with_suffix("")
     network = build_network(config)
     traffic = TrafficManager(network, output_directory)
     report: dict = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-        "policy": "dynamic",
-        "offered_rate": "45M",
+        "policy": policy,
+        "profile": profile,
+        "offered_rate": rate,
         "duration_seconds": duration,
     }
     foreground = None
@@ -81,7 +87,7 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
             15,
             "host discovery",
         )
-        foreground = traffic.start_ping("h1", "h13", interval=0.05, count=max(200, duration * 30))
+        foreground = traffic.start_ping("h1", "h13", interval=0.2, count=duration * 5 + 45)
         source, destination = network.get("h1"), network.get("h13")
         snapshot = wait_for(
             state_file,
@@ -92,7 +98,15 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
         initial_route = find_route(snapshot, source.IP(), destination.IP())
         report["initial_path"] = initial_route["path"]
         report["initial_cost"] = initial_route["cost"]
-        background = traffic.start_udp("h2", "h14", "45M", duration, 5301)
+        def probe_rule():
+            dump = subprocess.check_output(["ovs-ofctl", "-O", "OpenFlow13", "dump-flows", "s4",
+                "ip,nw_src=10.0.0.1,nw_dst=10.0.0.13"], text=True, timeout=4)
+            return [line.strip() for line in dump.splitlines() if "actions=" in line]
+
+        time.sleep(5)
+        report["rules_before"] = probe_rule()
+        report["samples"] = []
+        background = traffic.start_udp("h2", "h14", rate, duration, 5301)
         max_utilization = 0.0
         health_states: set[str] = set()
         route_change = None
@@ -103,17 +117,30 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
             snapshot = read_state(state_file)
             for link in snapshot.get("network", {}).get("links", []):
                 utilization = link.get("smoothed_utilization")
+                if link["source"] != 4 or link["destination"] != 2:
+                    continue
                 if utilization is not None:
                     max_utilization = max(max_utilization, float(utilization))
                 if link.get("source") == 4 and link.get("destination") == 2:
+                    samples = report["samples"]
+                    if not samples or samples[-1]["timestamp"] != snapshot.get("published_at"):
+                        samples.append(dict(timestamp=snapshot.get("published_at"), bps=link.get("measured_rate_bps"),
+                                            capacity=link["bandwidth_mbps"], ewma=utilization, health=link.get("health")))
                     health_states.add(str(link.get("health", "unknown")))
             current = find_route(snapshot, source.IP(), destination.IP())
             if current and current["path"] != initial_route["path"] and route_change is None:
                 route_change = current
                 route_change_time = time.monotonic()
+                report["rules_at_change"] = probe_rule()
+                report["probe_at_change"] = source.cmd("ping -c 3 -i 0.2 -W 2 10.0.0.13")
+                report["forwarding_at_change"] = probe_rule()
             if background.session_id in traffic.sessions and not traffic.sessions[background.session_id].running:
                 break
             time.sleep(0.2)
+        report["final_path"] = current["path"] if current else None
+        report["change_reason"] = route_change["reason"] if route_change else None
+        report["rules_after"] = probe_rule()
+        report["post_load_probe"] = source.cmd("ping -c 3 -W 2 10.0.0.13")
         traffic.stop(background.session_id)
         traffic.wait(foreground.session_id, timeout=duration + 5)
         report["iperf_bps"] = read_state(Path(background.output_path)).get("end", {}).get("sum", {}).get("bits_per_second")
@@ -132,7 +159,12 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
             (
                 max_utilization >= float(config.get("monitoring", {}).get("congestion_threshold", 0.80)),
                 report["congestion_detected"],
-                report["route_changed"],
+                (report["route_changed"] and route_change["reason"] == "confirmed-congestion"
+                 and "output:1" in str(report["rules_at_change"])
+                 and " 0% packet loss" in report["probe_at_change"]) if policy == "dynamic"
+                else not report["route_changed"] and "output:2" in str(report["rules_after"]),
+                "output:2" in str(report["rules_before"]),
+                " 0% packet loss" in report["post_load_probe"],
                 report["foreground_packet_loss_percent"] == 0,
                 background.exit_codes == [0, 0],
                 bool(report["iperf_bps"]),
@@ -144,6 +176,8 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
     finally:
         traffic.stop_all()
         report["active_pids_after_cleanup"] = traffic.active_pids()
+        if report["active_pids_after_cleanup"]:
+            report["passed"] = False
         network.stop()
     destination = Path(output_path)
     destination.parent.mkdir(parents=True, exist_ok=True)

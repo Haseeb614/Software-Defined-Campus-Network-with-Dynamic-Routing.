@@ -1,5 +1,21 @@
 # Development progress
 
+## Verified congestion comparison · 21 December 2026
+
+Open [the inspection page](../INSPECT.html) for the matched runs.
+These results supersede the earlier general congestion status below.
+On 1 Mbps shaped uplinks both policies detected congestion at 940 Kbps offered.
+Baseline retained s4 output 2. Dynamic changed to output 1 after 8.13 seconds
+from load start. Both 11-second runs had zero ping loss. The longer dynamic
+trial lost 2.22%. Standard 50 Mbps congestion rerouting is unverified.
+
+In the guest project directory after stopping the live network, run each separately.
+
+```bash
+CAMPUS_PROFILE=lab1 CAMPUS_POLICY=baseline bash scripts/run_congestion_experiment.sh --duration 11 --output results/repeat-baseline.json
+CAMPUS_PROFILE=lab1 CAMPUS_POLICY=dynamic bash scripts/run_congestion_experiment.sh --duration 11 --output results/repeat-dynamic.json
+```
+
 Updated: 2026-12-21 (Asia/Karachi)
 
 ## Latest live verification

@@ -1,5 +1,21 @@
 # SDN Campus Network demonstration guide
 
+## Verified congestion comparison · 21 December 2026
+
+Open [the inspection page](../INSPECT.html) for the matched runs.
+These results supersede the earlier general congestion status below.
+On 1 Mbps shaped uplinks both policies detected congestion at 940 Kbps offered.
+Baseline retained s4 output 2. Dynamic changed to output 1 after 8.13 seconds
+from load start. Both 11-second runs had zero ping loss. The longer dynamic
+trial lost 2.22%. Standard 50 Mbps congestion rerouting is unverified.
+
+In the guest project directory after stopping the live network, run each separately.
+
+```bash
+CAMPUS_PROFILE=lab1 CAMPUS_POLICY=baseline bash scripts/run_congestion_experiment.sh --duration 11 --output results/repeat-baseline.json
+CAMPUS_PROFILE=lab1 CAMPUS_POLICY=dynamic bash scripts/run_congestion_experiment.sh --duration 11 --output results/repeat-dynamic.json
+```
+
 The presentation path is designed for 5–10 minutes. The Windows launcher starts the VM, controller, Mininet, dashboard, and an SSH tunnel automatically.
 
 ## Start and normal operation
@@ -35,7 +51,7 @@ Show `results/phase4-dynamic-validation.json`. The verified run changed h1→h13
 
 ## Congestion demonstration status
 
-Run `./scripts/run_congestion_experiment.sh --duration 8` only when you want to repeat the controlled test. The current evidence measured approximately 44.5 Mbps in iPerf, but the OpenFlow telemetry did not reflect that load, so the result is deliberately `passed: false`. Do not present congestion rerouting as verified until that JSON reports `passed: true` with a route change.
+Run `./scripts/run_congestion_experiment.sh --duration 8` only when you want to repeat the controlled test. The current evidence measured approximately 44.5 Mbps in iPerf, but the OpenFlow telemetry did not reflect that load, so the result is deliberately `passed: false`. Use the separate lab1 comparison above for the verified demonstration.
 
 ## Stop safely
 

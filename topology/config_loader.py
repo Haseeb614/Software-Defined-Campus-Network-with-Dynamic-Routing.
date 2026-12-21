@@ -24,10 +24,21 @@ def load_yaml(path: str | Path) -> dict[str, Any]:
     return value
 
 
+def campus_profile(path):
+    import os
+    topology = load_yaml(path)
+    profile = os.getenv("CAMPUS_PROFILE")
+    if profile in ("lab5", "lab1"):
+        for link in topology["links"]:
+            if link["kind"] == "uplink":
+                link["bandwidth_mbps"] = 5 if profile == "lab5" else 1
+    return topology
+
+
 def project_config(project_root: str | Path) -> dict[str, Any]:
     root = Path(project_root)
     return {
-        "topology": load_yaml(root / "configs" / "campus_network.yaml"),
+        "topology": campus_profile(root / "configs" / "campus_network.yaml"),
         "routing": load_yaml(root / "configs" / "routing.yaml"),
         "monitoring": load_yaml(root / "configs" / "monitoring.yaml"),
     }

@@ -23,7 +23,7 @@ network = dict(counts=run["discovery_counts"], links=links,
 state = dict(network=network, controller=dict(active_policy=run["policy"]),
              active_paths=[dict(source_ip="10.0.0.1", destination_ip="10.0.0.13", path=run["initial_path"])],
              messages=["Select After rerouting to inspect the recorded s4 to s2 failure.",
-                       "This replay shows link failure recovery. Congestion rerouting remains unverified."])
+                       "This replay shows link failure recovery. See INSPECT.html for the separate 1 Mbps congestion test."])
 recording = dict(state=state, date=run["timestamp_utc"][:10], failure=run["failure_recovery"])
 template = (root / "dashboard/index.html").read_text(encoding="utf-8")
 (root / "OPEN_DEMO.html").write_text(template.replace("const recording=null",

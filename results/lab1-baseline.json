@@ -1,0 +1,187 @@
+{
+  "timestamp_utc": "2026-12-21T12:54:40.670737+00:00",
+  "policy": "baseline",
+  "profile": "lab1",
+  "offered_rate": "940K",
+  "duration_seconds": 18,
+  "initial_path": [
+    4,
+    2,
+    8
+  ],
+  "initial_cost": 2.0,
+  "rules_before": [
+    "cookie=0xca4d0000b4e752c8, duration=5.831s, table=0, n_packets=25, n_bytes=2450, idle_timeout=60, priority=100,ip,in_port=3,nw_src=10.0.0.1,nw_dst=10.0.0.13 actions=output:2"
+  ],
+  "samples": [
+    {
+      "timestamp": "2026-12-21T12:54:52.906903+00:00",
+      "bps": 4397.427887105241,
+      "capacity": 1.0,
+      "ewma": 0.0037810858759207075,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:54:53.915792+00:00",
+      "bps": 4435.560737625743,
+      "capacity": 1.0,
+      "ewma": 0.004042875820602722,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:54:54.968776+00:00",
+      "bps": 248776.8243935097,
+      "capacity": 1.0,
+      "ewma": 0.10193645524976551,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:54:56.009730+00:00",
+      "bps": 951636.2788073028,
+      "capacity": 1.0,
+      "ewma": 0.4418163846727805,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:54:57.052245+00:00",
+      "bps": 984880.2386273077,
+      "capacity": 1.0,
+      "ewma": 0.6590419262545913,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:54:58.061195+00:00",
+      "bps": 926430.2836850786,
+      "capacity": 1.0,
+      "ewma": 0.7659972692267862,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:54:59.081208+00:00",
+      "bps": 857099.5301502584,
+      "capacity": 1.0,
+      "ewma": 0.8024381735961751,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:00.134989+00:00",
+      "bps": 1038795.8099464958,
+      "capacity": 1.0,
+      "ewma": 0.8969812281363034,
+      "health": "normal"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:01.143988+00:00",
+      "bps": 999495.8359519541,
+      "capacity": 1.0,
+      "ewma": 0.9379870712625638,
+      "health": "congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:02.164596+00:00",
+      "bps": 998707.5958253718,
+      "capacity": 1.0,
+      "ewma": 0.962275281087687,
+      "health": "severely_congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:03.172850+00:00",
+      "bps": 998199.0384053403,
+      "capacity": 1.0,
+      "ewma": 0.9766447840147483,
+      "health": "severely_congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:04.192086+00:00",
+      "bps": 957210.3741104889,
+      "capacity": 1.0,
+      "ewma": 0.9688710200530446,
+      "health": "severely_congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:05.234416+00:00",
+      "bps": 991688.4767105487,
+      "capacity": 1.0,
+      "ewma": 0.9779980027160463,
+      "health": "severely_congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:06.255397+00:00",
+      "bps": 938883.1690925207,
+      "capacity": 1.0,
+      "ewma": 0.9623520692666361,
+      "health": "severely_congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:07.317830+00:00",
+      "bps": 985857.9145629702,
+      "capacity": 1.0,
+      "ewma": 0.9717544073851696,
+      "health": "severely_congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:08.363440+00:00",
+      "bps": 840246.3035193806,
+      "capacity": 1.0,
+      "ewma": 0.919151165838854,
+      "health": "severely_congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:09.422814+00:00",
+      "bps": 984330.2068221514,
+      "capacity": 1.0,
+      "ewma": 0.945222782232173,
+      "health": "severely_congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:10.432190+00:00",
+      "bps": 998872.6581076545,
+      "capacity": 1.0,
+      "ewma": 0.9666827325823656,
+      "health": "severely_congested"
+    },
+    {
+      "timestamp": "2026-12-21T12:55:11.442841+00:00",
+      "bps": 1002437.5755090981,
+      "capacity": 1.0,
+      "ewma": 0.9809846697530586,
+      "health": "severely_congested"
+    }
+  ],
+  "change_reason": null,
+  "rules_after": [
+    "cookie=0xca4d0000b4e752c8, duration=24.935s, table=0, n_packets=113, n_bytes=11074, idle_timeout=60, priority=100,ip,in_port=3,nw_src=10.0.0.1,nw_dst=10.0.0.13 actions=output:2"
+  ],
+  "post_load_probe": "PING 10.0.0.13 (10.0.0.13) 56(84) bytes of data.\r\n64 bytes from 10.0.0.13: icmp_seq=1 ttl=64 time=77.5 ms\r\n64 bytes from 10.0.0.13: icmp_seq=2 ttl=64 time=83.2 ms\r\n64 bytes from 10.0.0.13: icmp_seq=3 ttl=64 time=86.0 ms\r\n\r\n--- 10.0.0.13 ping statistics ---\r\n3 packets transmitted, 3 received, 0% packet loss, time 2011ms\r\nrtt min/avg/max/mdev = 77.451/82.234/86.034/3.572 ms\r\n",
+  "iperf_bps": 937334.0627620945,
+  "max_observed_utilization": 0.9809846697530586,
+  "observed_link_health": [
+    "congested",
+    "normal",
+    "severely_congested"
+  ],
+  "congestion_detected": true,
+  "route_changed": false,
+  "congestion_path": null,
+  "congestion_cost": null,
+  "reroute_seconds": null,
+  "foreground_packet_loss_percent": 0.0,
+  "background_udp": {
+    "session_id": "udp-2",
+    "kind": "udp",
+    "source": "h2",
+    "destination": "h14",
+    "port": 5301,
+    "offered_rate": "940K",
+    "started_at": 979.467213408,
+    "output_path": "results/lab1-baseline/udp-2-client.json",
+    "running": false,
+    "exit_codes": [
+      0,
+      0
+    ],
+    "cleanup_error": null
+  },
+  "passed": true,
+  "active_pids_after_cleanup": []
+}
