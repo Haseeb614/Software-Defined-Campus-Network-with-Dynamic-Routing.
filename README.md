@@ -4,8 +4,8 @@
 
 Double-click **Start SDN Campus** on the Windows desktop. In the live dashboard
 at http://127.0.0.1:8080/ use **Traffic lab**. Choose h1 (Computer Science)
-to h13 (Data Center), enter 940 Kbps and 20 seconds and press **Start traffic**.
-Stop before changing endpoints or rate. The animated path illustrates the selected
+to h13 (Data Center), enter 940 Kbps and 20 seconds and press **Add stream**.
+Use **Add stream** for each distinct ordered pair or **Start 3 pairs** with the lab idle. Trace a pair by clicking its row button. Stop individual streams or use **Stop all**. The animated path illustrates the selected
 route during a run. The chart reports the busiest directional switch port across
 the campus, including other traffic. Final throughput comes from the iPerf client.
 Same-department traffic can remain on a single switch.
@@ -14,7 +14,7 @@ Use **Apply routing** for dynamic, fixed shortest path, or a manual core.
 Manual applies to all department pairs, falling back to shortest path if needed.
 The studio profile adds five 25 Mbps uplinks (33 links total, 36 switch directions).
 Standard experiments retain their original topology. Only the loopback studio
-accepts bounded traffic controls (one stream, 1–5000 Kbps, 1–60 seconds).
+accepts bounded traffic controls (up to six streams, each 1–5000 Kbps, 1–60 seconds).
 The offline replay has no traffic controls.
 
 ## Verified congestion comparison · 21 December 2026

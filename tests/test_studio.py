@@ -3,7 +3,9 @@ import unittest
 from unittest.mock import patch
 import networkx as nx
 
-from experiments.studio import validate
+from experiments.studio import Streams, validate
+from unittest.mock import Mock
+import time
 from routing.baseline import ManualPolicy
 from topology.config_loader import campus_profile
 from topology.topology_validator import validate_topology
@@ -28,4 +30,29 @@ class StudioTests(unittest.TestCase):
         for invalid in [dict(src=13), dict(dst=16), dict(rate=5001), dict(seconds=-1), dict(action="other")]:
             with self.assertRaises(ValueError):
                 validate(data | invalid)
+
+    def test_concurrent_shared_destination(self):
+        traffic = Mock()
+        traffic.sessions = {}
+        def launch(src, dst, rate, duration, port):
+            session = Mock(session_id=src, running=True, started_at=time.monotonic(),
+                           output_path="missing.json")
+            traffic.sessions[src] = session
+            return session
+        traffic.start_udp.side_effect = launch
+        pool = Streams(traffic)
+        request = dict(action="start", src=1, dst=13, rate=500, seconds=30)
+        pool.handle(request)
+        with self.assertRaises(ValueError):
+            pool.handle(request)
+        for src in range(2, 7):
+            pool.handle(dict(request, src=src))
+        self.assertEqual(len({r["port"] for r in pool.active.values()}), 6)
+        with self.assertRaises(ValueError):
+            pool.handle(dict(request, src=7))
+        pool.handle(dict(action="stop", id="h1"))
+        traffic.stop.assert_called_once_with("h1")
+        self.assertEqual(len(pool.active), 5)
+        pool.handle(dict(action="stop"))
+        self.assertFalse(pool.active)
 

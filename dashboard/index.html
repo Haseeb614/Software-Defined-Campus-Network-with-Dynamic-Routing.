@@ -34,7 +34,10 @@ text{text-anchor:middle;font-weight:650;font-size:15px;fill:#28415f}
 <label>Source<select id="src"></select></label><label>Destination<select id="dst"></select></label>
 <label>UDP · Kbps<input type="number" id="rate" min="1" max="5000" value="940"></label>
 <label>Seconds<input type="number" id="seconds" min="1" max="60" value="20"></label>
-<button id="start">Start traffic</button><button id="stop">Stop</button></div>
+<button id="start">Add stream</button><button id="demo">Start 3 pairs</button><button id="stop">Stop all</button></div>
+<p>Run up to six pairs. The preset sends h1, h4 and h10 to h13 using the rate and duration above. Click a pair to trace its controller path below.</p>
+<div class="scroll"><table><thead><tr><th>Pair</th><th>Offered</th><th>Controller path</th><th>Route reason</th><th>Session</th><th></th></tr></thead><tbody id="flows"></tbody></table></div>
+<details><summary>Recent results</summary><div id="results"></div></details>
 <p id="meter"></p>
 <svg viewBox="0 0 600 65" preserveAspectRatio="none"><polyline id="trace" stroke="#087f70" fill="none" stroke-width="3"/></svg>
 <div class="row"><label>Routing mode<select id="mode"><option value="dynamic">Dynamic · load aware</option><option value="baseline">Baseline · fewest hops</option>
@@ -43,7 +46,7 @@ text{text-anchor:middle;font-weight:650;font-size:15px;fill:#28415f}
 <p>Manual mode sends interdepartment traffic through the selected core. If the path fails, the controller uses an available shortest path.</p>
 </section>
 <div class="grid"><section><h2>Campus topology</h2>
-<p>Blue shows the selected path. Green hosts have been discovered. Dashed red marks a failed link.</p>
+<p>Blue shows the selected path. Teal shows other running streams. Green hosts have been discovered. Dashed red marks a failed link.</p>
 <svg id="map" viewBox="0 0 800 385" role="img" aria-label="Campus switches and attached hosts"></svg>
 <div class="departments"><b>Computer Science</b><b>AI Lab</b><b>Administration</b><b>Library</b><b>Data Center</b></div>
 </section>
@@ -72,10 +75,15 @@ function draw(path){
     shape('line',{x1,y1,x2,y2,stroke,'stroke-width':width,'stroke-dasharray':dash})
   }
   const chosen=path.slice(1).map((v,i)=>key(path[i],v))
+  const busy=new Set()
+  for(const f of running){
+    const p=state.active_paths.find(r=>pair(r)===flowPair(f))?.path||[]
+    p.slice(1).forEach((v,i)=>busy.add(key(p[i],v)))
+  }
   const edges=new Map()
   for(const l of net.links){
     const k=key(l.source,l.destination)
-    const color=!l.operational?'#ce3543':l.health?.includes('congested')?'#df7900':chosen.includes(k)?'#2165ed':'#a8bbce'
+    const color=!l.operational?'#ce3543':l.health?.includes('congested')?'#df7900':chosen.includes(k)?'#2165ed':busy.has(k)?'#078978':'#a8bbce'
     if(!edges.has(k)||color!=='#a8bbce')edges.set(k,color)
   }
   for(const [k,color] of [...edges].sort((a,b)=>Number(chosen.includes(a[0]))-Number(chosen.includes(b[0])))){
@@ -84,7 +92,7 @@ function draw(path){
     if(chosen.includes(k)&&!recording){
       const [x,y]=pos[a],[u,v]=pos[b]
       const dot=shape('circle',{r:5,fill:'#08bca5'})
-      if(trafficRunning && $('routes').value===selectedPair()){
+      if(running.some(f=>flowPair(f)===$('routes').value)){
         const rev=path.indexOf(+a)>path.indexOf(+b)
         const m=shape('animateMotion',{path:rev?'M'+u+' '+v+' L'+x+' '+y:'M'+x+' '+y+' L'+u+' '+v,dur:'0.9s',repeatCount:'indefinite'})
         dot.append(m)
@@ -171,25 +179,56 @@ function replay(flag){
   }
   render(s)
 }
-let trafficRunning=false,historyPoints=[]
-const selectedPair=()=> '10.0.0.'+$('src').value+' → 10.0.0.'+$('dst').value
-async function control(action){
+let running=[],historyPoints=[],revision=0
+const flowPair=f=>'10.0.0.'+f.src+' → 10.0.0.'+f.dst
+function traceFlow(f){
+  $('routes').value=flowPair(f)
+  route()
+}
+function showStreams(info){
+  running=info.streams
+  $('session').textContent=running.length+'/6 active · '+running.reduce((n,f)=>n+f.rate,0)+' Kbps offered'
+  $('flows').replaceChildren()
+  for(const f of running){
+    const row=$('flows').insertRow()
+    const r=state.active_paths.find(r=>pair(r)===flowPair(f))
+    const trace=document.createElement('button')
+    trace.textContent='h'+f.src+' → h'+f.dst
+    trace.onclick=()=>traceFlow(f)
+    row.insertCell().append(trace)
+    row.insertCell().textContent=f.rate+' Kbps'
+    row.insertCell().textContent=r?r.path.map(n=>'s'+n).join(' → '):'Learning…'
+    row.insertCell().textContent=r?.reason||'—'
+    row.insertCell().textContent=Math.max(0,Math.ceil(f.until-Date.now()/1000))+' s'
+    const stop=document.createElement('button')
+    stop.textContent='Stop'
+    stop.onclick=()=>control('stop',{id:f.id})
+    row.insertCell().append(stop)
+  }
+  $('results').replaceChildren()
+  for(const f of info.history){
+    const p=document.createElement('p')
+    p.textContent='h'+f.src+' → h'+f.dst+' · '+f.state+(f.bps!=null?' · '+Math.round(f.bps/1000)+' Kbps measured':'')
+    $('results').append(p)
+  }
+  $('start').disabled=running.length>=6
+  $('stop').disabled=!running.length
+  if(running.length&&!$('routes').value)traceFlow(running[0])
+  else route()
+}
+async function control(action,extra={}){
+  const version=action==='status'?revision:++revision
   try{
-    const body={action,mode:$('mode').value,src:+$('src').value,dst:+$('dst').value,rate:+$('rate').value,seconds:+$('seconds').value}
+    const body={action,mode:$('mode').value,src:+$('src').value,dst:+$('dst').value,rate:+$('rate').value,seconds:+$('seconds').value,...extra}
     const response=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     const info=await response.json()
+    if(version!==revision)return
     if(info.error)throw Error(info.error)
-    if(action!=='status')$('feedback').textContent=info.state
+    if(action!=='status')$('feedback').textContent=action==='policy'?info.state:''
     if(action==='policy')return
-    trafficRunning=info.state==='Running'
-    $('session').textContent=info.state+(info.src?' · h'+info.src+' → h'+info.dst+' · '+info.rate+' Kbps':'')+(info.bps?' · measured '+Math.round(info.bps/1000)+' Kbps':'')
-    for(const id of ['src','dst','rate','seconds','start'])$(id).disabled=trafficRunning
-    if(trafficRunning){
-      $('src').value=info.src
-      $('dst').value=info.dst
-      $('routes').value=selectedPair()
-      route()
-    }
+    showStreams(info)
+    if(action==='start')traceFlow(body)
+    return true
   }catch(e){$('feedback').textContent=e.message}
 }
 function studio(s){
@@ -201,6 +240,12 @@ function studio(s){
     $('src').value='1'
     $('dst').value='13'
     $('mode').value=s.controller.active_policy
+    $('demo').onclick=async()=>{
+      if(running.length){$('feedback').textContent='Stop active streams before starting the preset.';return}
+      $('demo').disabled=true
+      for(const src of [1,4,10])if(!await control('start',{src,dst:13}))break
+      $('demo').disabled=false
+    }
     $('start').onclick=()=>control('start')
     $('stop').onclick=()=>control('stop')
     $('apply').onclick=()=>control('policy')

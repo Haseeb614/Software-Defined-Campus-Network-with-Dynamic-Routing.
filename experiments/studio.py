@@ -1,4 +1,4 @@
-"""One bounded traffic session, accessible only by the local lab user."""
+"""Concurrent bounded traffic sessions, accessible only by the local lab user."""
 import json
 import os
 import socket
@@ -21,6 +21,8 @@ def validate(data):
                 raise ValueError("Invalid " + field)
         if data["src"] == data["dst"]:
             raise ValueError("Choose different hosts")
+    if "id" in data and not isinstance(data["id"], str):
+        raise ValueError("Invalid stream ID")
     return data
 
 
@@ -31,6 +33,56 @@ def request(data):
         client.sendall(json.dumps(validate(data)).encode())
         client.shutdown(socket.SHUT_WR)
         return json.load(client.makefile())
+
+
+class Streams:
+    def __init__(self, traffic):
+        self.traffic = traffic
+        self.active = {}
+        self.history = []
+
+    def finish(self, sid, state):
+        row = self.active.pop(sid)
+        row["state"] = state
+        try:
+            path = Path(self.traffic.sessions[sid].output_path)
+            row["bps"] = json.loads(path.read_text())["end"]["sum"]["bits_per_second"]
+        except (OSError, KeyError, ValueError, TypeError):
+            pass
+        self.history = [row, *self.history[:5]]
+
+    def refresh(self):
+        self.traffic.refresh()
+        for sid, row in list(self.active.items()):
+            session = self.traffic.sessions[sid]
+            if session.running and time.monotonic() > session.started_at + row["seconds"] + 6:
+                self.traffic.stop(sid)
+            if not session.running:
+                self.finish(sid, "Finished" if session.exit_codes == [0, 0] else "Interrupted")
+
+    def handle(self, data):
+        validate(data)
+        self.refresh()
+        if data["action"] == "stop":
+            ids = [data["id"]] if "id" in data else list(self.active)
+            for sid in ids:
+                if sid in self.active:
+                    self.traffic.stop(sid)
+                    self.finish(sid, "Stopped")
+        if data["action"] == "start":
+            if len(self.active) >= 6:
+                raise ValueError("Six streams are already running")
+            if any((r["src"], r["dst"]) == (data["src"], data["dst"]) for r in self.active.values()):
+                raise ValueError("That pair is running. Choose another pair.")
+            used = {r["port"] for r in self.active.values()}
+            port = next(p for p in range(5305, 5311) if p not in used)
+            session = self.traffic.start_udp("h%d" % data["src"], "h%d" % data["dst"],
+                                             "%dK" % data["rate"], data["seconds"], port)
+            row = {k: data[k] for k in ("src", "dst", "rate", "seconds")}
+            self.active[session.session_id] = dict(row, id=session.session_id, port=port,
+                                                   state="Running", until=time.time()+data["seconds"])
+        return {"state": "Running" if self.active else "Idle",
+                "streams": list(self.active.values()), "history": self.history}
 
 
 @contextmanager
@@ -46,20 +98,9 @@ def serve(network):
         traffic = TrafficManager(network, directory)
 
         def work():
-            session = None
-            status = {"state": "Idle"}
+            streams = Streams(traffic)
             while not done.is_set():
-                traffic.refresh()
-                if session:
-                    if session.running and time.monotonic() > deadline:
-                        traffic.stop_all()
-                    if not session.running:
-                        status["state"] = "Finished" if session.exit_codes == [0, 0] else "Interrupted"
-                        try:
-                            status["bps"] = json.loads(Path(session.output_path).read_text())["end"]["sum"]["bits_per_second"]
-                        except (OSError, ValueError, KeyError):
-                            pass
-                        session = None
+                streams.refresh()
                 try:
                     conn, _ = server.accept()
                 except TimeoutError:
@@ -68,19 +109,7 @@ def serve(network):
                     conn.settimeout(2)
                     try:
                         data = validate(json.loads(conn.makefile("rb").read(1024)))
-                        if data["action"] == "stop":
-                            traffic.stop_all()
-                            session = None
-                            status = {"state": "Stopped"}
-                        elif data["action"] == "start":
-                            if session:
-                                raise ValueError("Stop current traffic first")
-                            seconds = data["seconds"]
-                            session = traffic.start_udp("h%d" % data["src"], "h%d" % data["dst"],
-                                                        "%dK" % data["rate"], seconds, 5305)
-                            deadline = time.monotonic() + seconds + 6
-                            status = dict(data, state="Running", until=time.time()+seconds)
-                        reply = status
+                        reply = streams.handle(data)
                     except Exception as exc:
                         reply = {"error": str(exc)}
                     try:
