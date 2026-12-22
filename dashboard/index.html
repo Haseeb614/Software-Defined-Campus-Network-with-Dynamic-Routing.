@@ -23,11 +23,11 @@ text{text-anchor:middle;font-weight:650;font-size:15px;fill:#28415f}
 #studio button{background:#1753b7;color:white}#studio #stop{background:#a53343}
 #studio output{font-weight:650;color:#135c60}#studio svg{height:65px;background:#eef6f9}
 .departments{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:12px;color:#29547a}
-main{max-width:2048px;padding:14px 1.5%}.grid{grid-template-columns:clamp(305px,23vw,360px) minmax(0,1fr);align-items:start}
-.grid section:last-child{position:sticky;top:10px}#studio .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#studio .row:first-child{display:flex;margin:0}
+main{max-width:2048px;padding:14px 1.5%}.grid{grid-template-columns:minmax(0,1fr);align-items:start}
+.grid section:last-child{position:static}#studio .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#studio .row:first-child{display:flex;margin:0}
 #studio label{min-width:0}#studio select{padding:7px 4px}#studio button{padding:8px;font-size:13px}#studio #demo,#studio #compare{color:#1753b7;background:#edf4ff}
 article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-wrap:wrap;gap:6px}#livePaths button{font-size:13px;padding:5px 9px}
-@media(max-width:840px){.grid{grid-template-columns:minmax(0,1fr)}.grid section:last-child{grid-row:1;z-index:2;top:0;padding:8px}.grid section:last-child p,.grid section:last-child h2{display:none}#map{max-height:31vh}.departments{font-size:10px}#livePaths{overflow:auto;flex-wrap:nowrap}#livePaths button{white-space:nowrap}}
+@media(max-width:840px){.grid{grid-template-columns:minmax(0,1fr)}.grid section:last-child{padding:8px}.grid section:last-child p,.grid section:last-child h2{display:none}.departments{font-size:10px}#livePaths{overflow:auto;flex-wrap:nowrap}#livePaths button{white-space:nowrap}}
 #fault:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
 #fault select{width:auto;padding:7px}#fault button{padding:8px 12px;font-size:13px}
 #failLink{background:#b62340}#restoreLink{background:#08776d}#fault button:disabled{opacity:.42;cursor:default}
@@ -52,6 +52,20 @@ article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-
 .grid.wide #map{max-height:none}
 #linkState{color:#ab2541;font-weight:600}
 #restoreAll{background:#e9f2ff;color:#16499c}
+@media(min-width:841px){
+  #studio{padding:10px 16px}
+  .grid:not(.wide) #studio:not([hidden]){display:grid;grid-template-columns:1.5fr 1.5fr 1.3fr 1fr 1fr 1fr;align-items:end;gap:6px 10px}
+  #studio .row:first-child,#studio p,#feedback:not(:empty){grid-column:1/-1}
+  #studio .row:not(:first-child){display:contents}
+  #studio .row:nth-child(3) label{grid-column:4/6}
+  #feedback:empty{display:none}
+  #studio p{margin:0;font-size:12px}
+}
+.mapScroll{overflow-x:auto;margin-top:8px}
+.mapCanvas{min-width:920px}
+#map path[data-stream]{cursor:pointer}
+#livePaths button{font-variant-numeric:tabular-nums}
+.grid.wide .mapCanvas{min-width:1350px}
 </style>
 <header><nav><h1>SDN Campus Network</h1><span id="status">Connecting</span></nav></header>
 <main>
@@ -69,14 +83,14 @@ article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-
 <button id="apply">Apply routing</button><span id="feedback" role="status"></span></div>
 <p>Compare classes starts two streams on this pair. Marked streams use their own policies. Routing mode applies to unmarked streams.</p>
 </section>
-<section><div class="row"><h2>Campus topology</h2><button id="expand" aria-pressed="false">Expand topology</button></div>
+<section><div class="row"><h2>Campus topology</h2><button id="expand" aria-pressed="false">Focus map</button></div>
 <div id="fault" hidden>
 <label>Switch link <select id="edge"></select></label>
 <button id="failLink">Fail link</button><button id="restoreLink" disabled>Restore link</button>
 <button id="restoreAll" disabled>Restore all</button><span id="linkState" role="status"></span></div>
-<p>Each stream has its own color. Moving dots show direction. Select another link to fail it too. Red dashes mark outages.</p>
-<div id="livePaths"></div><svg id="map" viewBox="0 0 800 385" role="img" aria-label="Campus switches and attached hosts"></svg>
-<div class="departments"><b>Computer Science</b><b>AI Lab</b><b>Administration</b><b>Data Center</b></div>
+<p>Click a stream to highlight its path. Click again to show all colors. Red dashes mark outages.</p>
+<div id="livePaths"></div><div class="mapScroll"><div class="mapCanvas"><svg id="map" viewBox="0 0 1120 375" role="img" aria-label="Campus switches and attached hosts"></svg>
+<div class="departments"><b>Computer Science</b><b>AI Lab</b><b>Administration</b><b>Data Center</b></div></div></div>
 </section>
 </div><section id="sessions" hidden><h2>Active streams</h2><p>Run up to six pairs. The preset sends h1, h4 and h10 to h13 using the rate and duration above. Click a pair to trace its controller path below.</p>
 <div class="scroll"><table><thead><tr><th>Pair</th><th>Offered</th><th>Controller path</th><th>Route reason</th><th>Session</th><th></th></tr></thead><tbody id="flows"></tbody></table></div>
@@ -95,6 +109,7 @@ const suffix=c=>c&&c!=='default'?' · '+c:''
 const pair=r=>r.source_ip+' → '+r.destination_ip+suffix(({46:'interactive',8:'bulk'})[r.dscp])
 const palette=['#1859cf','#b02989','#00806b','#ad5300','#703ac5','#00738f']
 const inks=new Map()
+let spotlight=null
 function draw(path){
   const map=$('map'),net=state.network
   map.replaceChildren()
@@ -105,12 +120,12 @@ function draw(path){
     map.append(el)
     return el
   }
-  const pos={1:[155,115],2:[400,42],3:[645,115]}
+  const pos={1:[190,110],2:[560,33],3:[930,110]}
   const access=net.switches.map(s=>s.dpid_decimal).filter(n=>n>3).sort()
-  access.forEach((n,i)=>pos[n]=[(i+.5)*800/access.length,237])
+  access.forEach((n,i)=>pos[n]=[(i+.5)*1120/access.length,237])
   for(const n of access){
     const hosts=net.hosts.filter(h=>h.dpid==n).sort((a,b)=>a.port-b.port)
-    hosts.forEach((h,i)=>pos[h.name]=[pos[n][0]+(i-(hosts.length-1)/2)*44,327])
+    hosts.forEach((h,i)=>pos[h.name]=[pos[n][0]+(i-(hosts.length-1)/2)*62,327])
   }
   function line([x1,y1],[x2,y2],stroke,width,dash=''){
     shape('line',{x1,y1,x2,y2,stroke,'stroke-width':width,'stroke-dasharray':dash})
@@ -141,13 +156,24 @@ function draw(path){
       lanes.get(k).push({a,b,f})
     })
   }
+  const tracks=[]
   for(const group of lanes.values())group.forEach(({a,b,f},i)=>{
     const [x,y]=pos[a],[u,v]=pos[b],len=Math.hypot(u-x,v-y)
-    const d=(i-(group.length-1)/2)*4*(String(a)<String(b)?1:-1)
+    const d=(i-(group.length-1)/2)*8*(String(a)<String(b)?1:-1)
     const dx=d*(v-y)/len,dy=d*(x-u)/len,color=inks.get(f.id)
-    const track='M'+(x+dx)+' '+(y+dy)+' L'+(u+dx)+' '+(v+dy)
-    shape('path',{d:track,stroke:color,'stroke-width':1.65,fill:'none','data-stream':f.id})
-    const dot=shape('circle',{r:2.7,fill:color})
+    // Taper lanes into the node centers so even six paths meet the host icon.
+    const track='M'+x+' '+y+' L'+(x+.24*(u-x)+dx)+' '+(y+.24*(v-y)+dy)+
+      ' L'+(u-.24*(u-x)+dx)+' '+(v-.24*(v-y)+dy)+' L'+u+' '+v
+    tracks.push({track,color,f})
+  })
+  tracks.sort((a,b)=>Number(a.f.id===spotlight)-Number(b.f.id===spotlight))
+  tracks.forEach(({track,color,f})=>{
+    const active=spotlight===f.id,opacity=spotlight&&!active ? 0.18 : 1
+    shape('path',{d:track,stroke:'white','stroke-width':active?5:4,fill:'none',opacity,'pointer-events':'none'})
+    const stroke=shape('path',{d:track,stroke:color,'stroke-width':active?3:1.9,fill:'none',opacity,'stroke-linejoin':'round','data-stream':f.id})
+    stroke.onclick=()=>highlight(f)
+    if(opacity<1)return
+    const dot=shape('circle',{r:3,fill:color})
     dot.append(shape('animateMotion',{path:track,dur:'0.85s',repeatCount:'indefinite'}))
   })
   for(const h of net.hosts){
@@ -271,6 +297,11 @@ function replay(flag){
 }
 let running=[],historyPoints=[],revision=0,pendingRoute=null
 const flowPair=f=>'10.0.0.'+f.src+' → 10.0.0.'+f.dst+suffix(f.service)
+function highlight(f){
+  spotlight=spotlight===f.id?null:f.id
+  traceFlow(f)
+  for(const btn of $('livePaths').children)btn.setAttribute('aria-pressed',String(btn.dataset.id===spotlight))
+}
 function traceFlow(f){
   pendingRoute=flowPair(f)
   $('routes').value=pendingRoute
@@ -289,6 +320,7 @@ function missingRoute(f){
 }
 function showStreams(info){
   running=info.streams
+  if(!running.some(f=>f.id===spotlight))spotlight=null
   metrics()
   for(const id of inks.keys())if(!running.some(f=>f.id===id))inks.delete(id)
   for(const f of running)if(!inks.has(f.id))inks.set(f.id,palette.find(c=>![...inks.values()].includes(c)))
@@ -324,8 +356,9 @@ function showStreams(info){
       const hops=r.path.slice(1).map((b,i)=>state.network.links.find(l=>l.source==r.path[i]&&l.destination==b))
       if(hops.every(l=>l&&measured(l)))chip.textContent+=' · peak link '+percent(Math.max(...hops.map(loadOf)))
     }
-    chip.setAttribute('aria-pressed',String($('routes').value===flowPair(f)))
-    chip.onclick=()=>traceFlow(f)
+    chip.dataset.id=f.id
+    chip.setAttribute('aria-pressed',String(spotlight===f.id))
+    chip.onclick=()=>highlight(f)
     $('livePaths').append(chip)
     trace.onclick=()=>traceFlow(f)
     row.insertCell().append(trace)
@@ -430,7 +463,7 @@ async function refresh(){
 }
 $('expand').onclick=()=>{
   const wide=document.querySelector('.grid').classList.toggle('wide')
-  $('expand').textContent=wide?'Show traffic lab':'Expand topology'
+  $('expand').textContent=wide?'Show traffic lab':'Focus map'
   $('expand').setAttribute('aria-pressed',wide)
 }
 $('routes').onchange=()=>{pendingRoute=null;route()}
