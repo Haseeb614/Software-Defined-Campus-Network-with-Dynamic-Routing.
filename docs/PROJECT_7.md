@@ -29,3 +29,7 @@ Suggested question for the instructor
 
 > May we use OS-Ken as our Python OpenFlow 1.3 controller framework for Project 7? Our implementation uses Mininet and Open vSwitch with custom baseline, dynamic and DSCP-aware routing policies.
 
+
+## Final dashboard comparison
+
+After stabilizing tie breaks, a DOM test clicked Compare classes against the live VM. At 940 Kbps offered per stream for 15 seconds, Interactive used s4 → s1 → s5 and finished at 937.55 Kbps. Bulk used s4 → s2 → s5 and finished at 939.55 Kbps. The test selected the Interactive path and found two SVG motion elements. Mininet reported 210/210 replies and no iPerf processes remained.
