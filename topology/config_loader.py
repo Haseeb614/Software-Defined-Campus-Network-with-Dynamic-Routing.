@@ -42,9 +42,11 @@ def campus_profile(path):
             if link["a"] in moved:
                 link.update(b=moved[link["a"]], b_port=7)
         topology["links"] = [l for l in topology["links"] if "s7" not in (l["a"], l["b"])]
+        for link in topology["links"]:
+            link["bandwidth_mbps"] = {"host": 10, "core": 5, "uplink": 2}[link["kind"]]
         for access, core, port in [(4,3,6), (5,3,7), (6,2,7), (8,1,7)]:
             topology["links"].append(dict(a=f"s{access}", b=f"s{core}", a_port=6,
-                                          b_port=port, kind="uplink", bandwidth_mbps=25, delay_ms=5))
+                                          b_port=port, kind="uplink", bandwidth_mbps=1, delay_ms=5))
     if profile in ("lab5", "lab1"):
         for link in topology["links"]:
             if link["kind"] == "uplink":

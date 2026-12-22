@@ -13,6 +13,7 @@ Same-department traffic can remain on a single switch.
 Use **Apply routing** for dynamic, fixed shortest path, or a manual core.
 Manual applies to all department pairs, falling back to shortest path if needed.
 The studio has four departments, seven switches and 15 hosts (30 links total, 30 switch directions).
+Studio links use 10 Mbps for hosts, 5 Mbps between core switches, 2 Mbps for primary uplinks and 1 Mbps for alternate uplinks. Live utilization divides the latest measured directional rate by link capacity. Congestion detection uses smoothed samples. Offered traffic is the requested rate across active streams.
 The former Library hosts h10, h11 and h12 belong to Computer Science, AI Lab and Administration respectively.
 To test failover, start h1 to h4. Under **Campus topology**, select a switch link on the displayed route, click **Fail link**, watch the colored path change and click **Restore link**. Only one link can be down at a time.
 Standard experiments retain their original topology. Only the loopback studio

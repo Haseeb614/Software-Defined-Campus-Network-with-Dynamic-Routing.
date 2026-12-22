@@ -16,6 +16,8 @@ class StudioTests(unittest.TestCase):
     def test_expanded_campus(self):
         config = campus_profile("configs/campus_network.yaml")
         self.assertEqual(validate_topology(config, require_campus=True)["links"], 30)
+        for kind, rates in {"core": [5]*3, "host": [10]*15, "uplink": [1]*4 + [2]*8}.items():
+            self.assertEqual(sorted(l["bandwidth_mbps"] for l in config["links"] if l["kind"] == kind), rates)
         self.assertEqual(len({h["segment"] for h in config["hosts"]}), 4)
         self.assertFalse(any(h["switch"] == "s7" for h in config["hosts"]))
 
