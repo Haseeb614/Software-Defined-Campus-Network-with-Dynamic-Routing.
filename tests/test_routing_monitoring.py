@@ -23,6 +23,24 @@ def edge(utilization: float | None = 0.0, *, operational: bool = True) -> dict[s
 
 
 class RoutingTests(unittest.TestCase):
+    def test_queued_replies_and_port_reset(self):
+        from unittest.mock import Mock
+        from monitoring.port_monitor import PortMonitor
+        state = Mock()
+        graph = nx.DiGraph()
+        graph.add_edge(1, 5, src_port=4, bandwidth_mbps=2)
+        state.graph_snapshot.return_value = graph
+        state.update_telemetry.return_value = (1, 5)
+        monitor = PortMonitor(state, dict(ewma_alpha=.4, telemetry_stale_seconds=3.5,
+            congestion_threshold=.8, severe_threshold=.95, recovery_threshold=.6,
+            confirmation_samples=3, recovery_samples=3))
+        monitor.process(1, 4, 0, 100, port_age=10)
+        sample = monitor.process(1, 4, 125000, 100.0007, port_age=11)
+        self.assertEqual(sample["utilization"], .5)
+        self.assertIsNone(monitor.process(1, 4, 126000, 100.001, port_age=11.001))
+        self.assertEqual(monitor.process(1, 4, 250000, 101, port_age=12)["rate_bps"], 1000000)
+        self.assertIsNone(monitor.process(1, 4, 5, 102, port_age=1))
+
     def test_baseline_is_deterministic_and_ignores_load(self) -> None:
         graph = nx.DiGraph()
         graph.add_edge(1, 2, **edge(0.99))

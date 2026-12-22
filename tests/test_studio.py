@@ -12,6 +12,19 @@ from topology.topology_validator import validate_topology
 
 
 class StudioTests(unittest.TestCase):
+    def test_multiple_outages(self):
+        traffic = Mock()
+        traffic.network.get.return_value.connectionsTo.return_value = [(Mock(), Mock())]
+        pool = Streams(traffic)
+        for a, b in [(1, 4), (2, 4)]:
+            for port in traffic.network.get.return_value.connectionsTo.return_value[0]:
+                port.isUp.return_value = False
+            pool.handle(dict(action="link", a=a, b=b, state="down"))
+        self.assertEqual(pool.handle(dict(action="status"))["failed"], [(1, 4), (2, 4)])
+        for port in traffic.network.get.return_value.connectionsTo.return_value[0]:
+            port.isUp.return_value = True
+        self.assertEqual(pool.handle(dict(action="link", a=4, b=1, state="up"))["failed"], [(2, 4)])
+
     @patch.dict(os.environ, CAMPUS_PROFILE="studio")
     def test_expanded_campus(self):
         config = campus_profile("configs/campus_network.yaml")

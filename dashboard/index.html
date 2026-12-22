@@ -23,7 +23,7 @@ text{text-anchor:middle;font-weight:650;font-size:15px;fill:#28415f}
 #studio button{background:#1753b7;color:white}#studio #stop{background:#a53343}
 #studio output{font-weight:650;color:#135c60}#studio svg{height:65px;background:#eef6f9}
 .departments{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:12px;color:#29547a}
-main{max-width:1550px;padding:14px 3%}.grid{grid-template-columns:minmax(325px,31%) minmax(0,1fr);align-items:start}
+main{max-width:2048px;padding:14px 1.5%}.grid{grid-template-columns:clamp(305px,23vw,360px) minmax(0,1fr);align-items:start}
 .grid section:last-child{position:sticky;top:10px}#studio .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#studio .row:first-child{display:flex;margin:0}
 #studio label{min-width:0}#studio select{padding:7px 4px}#studio button{padding:8px;font-size:13px}#studio #demo,#studio #compare{color:#1753b7;background:#edf4ff}
 article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-wrap:wrap;gap:6px}#livePaths button{font-size:13px;padding:5px 9px}
@@ -45,6 +45,13 @@ article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-
 #links td:first-child{font-weight:650}#links td:last-child{font-size:13px;font-weight:600}
 #trace{stroke:#175bc4}#sessions svg{background:linear-gradient(#edf5ff,#f9fbff);border-radius:10px}
 @media(max-width:1100px){.ring{display:none}}
+#expand{padding:6px 12px;font-size:13px;color:#1753b7}
+.grid.wide{grid-template-columns:1fr}
+.grid.wide #studio{display:none}
+.grid.wide section:last-child{position:static}
+.grid.wide #map{max-height:none}
+#linkState{color:#ab2541;font-weight:600}
+#restoreAll{background:#e9f2ff;color:#16499c}
 </style>
 <header><nav><h1>SDN Campus Network</h1><span id="status">Connecting</span></nav></header>
 <main>
@@ -62,12 +69,12 @@ article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-
 <button id="apply">Apply routing</button><span id="feedback" role="status"></span></div>
 <p>Compare classes starts two streams on this pair. Marked streams use their own policies. Routing mode applies to unmarked streams.</p>
 </section>
-<section><h2>Campus topology</h2>
+<section><div class="row"><h2>Campus topology</h2><button id="expand" aria-pressed="false">Expand topology</button></div>
 <div id="fault" hidden>
 <label>Switch link <select id="edge"></select></label>
 <button id="failLink">Fail link</button><button id="restoreLink" disabled>Restore link</button>
-<span id="linkState" role="status"></span></div>
-<p>Each stream has its own color. Moving dots show direction. Red dashes mark a failed link.</p>
+<button id="restoreAll" disabled>Restore all</button><span id="linkState" role="status"></span></div>
+<p>Each stream has its own color. Moving dots show direction. Select another link to fail it too. Red dashes mark outages.</p>
 <div id="livePaths"></div><svg id="map" viewBox="0 0 800 385" role="img" aria-label="Campus switches and attached hosts"></svg>
 <div class="departments"><b>Computer Science</b><b>AI Lab</b><b>Administration</b><b>Data Center</b></div>
 </section>
@@ -162,7 +169,8 @@ function route(){
   draw(path)
 }
 const measured=l=>l.operational&&!l.telemetry_stale&&l.measured_rate_bps!=null&&l.bandwidth_mbps>0
-const loadOf=l=>measured(l)?l.measured_rate_bps/(l.bandwidth_mbps*1e6):null
+const rawLoad=l=>l.measured_rate_bps/(l.bandwidth_mbps*1e6)
+const loadOf=l=>measured(l)?Math.min(1,rawLoad(l)):null
 const tint=u=>u>=.95?'#c12d46':u>=.8?'#b65b00':'#007d70'
 const free=l=>Math.max(0,l.bandwidth_mbps*1e6-l.measured_rate_bps)
 const rateLabel=v=>v>=1e6?(v/1e6).toFixed(2)+' Mbps':v>=1000?(v/1000).toFixed(1)+' Kbps':Math.round(v)+' bps'
@@ -170,7 +178,7 @@ const percent=u=>(u*100).toFixed(1)+'%'
 function metrics(){
   const net=state.network,c=net.counts,live=state.controller.healthy||recording
   const valid=net.links.filter(measured)
-  const peak=valid.sort((a,b)=>loadOf(b)-loadOf(a))[0]
+  const peak=valid.sort((a,b)=>rawLoad(b)-rawLoad(a))[0]
   const u=peak?loadOf(peak):null
   const label=peak?'s'+peak.source+' → s'+peak.destination:'Waiting for data'
   const high=valid.filter(l=>l.health?.includes('congested')||l.health?.includes('severe')).length
@@ -194,7 +202,7 @@ function metrics(){
   }
   card('Offered traffic',live&&!recording?rateLabel(running.reduce((n,f)=>n+f.rate*1000,0)):'—',recording?'Recorded run':running.length+' of 6 streams active','#89efdb')
   card('Highest usage',peak?percent(u):'—',label,tint(u),u)
-  card('Traffic on link',peak?rateLabel(peak.measured_rate_bps):'—',peak?label+' · '+peak.bandwidth_mbps+' Mbps capacity':label,'#205bc0')
+  card(peak&&u===1&&rawLoad(peak)>1?'Above capacity':'Traffic on link',peak?rateLabel(peak.measured_rate_bps):'—',peak?label+' · '+peak.bandwidth_mbps+' Mbps capacity':label,'#205bc0')
   card('Available',peak?rateLabel(free(peak)):'—',peak?label+' · '+high+' congested overall':label,'#5143aa')
 }
 function render(s){
@@ -224,7 +232,7 @@ function render(s){
     $('events').append(p)
   }
   $('links').replaceChildren()
-  $('note').textContent=recording&&after?'Only the initial utilization was recorded. Link states reflect the failure scenario.':'Highest usage first · Traffic is measured per direction. Amber starts at 80%, red at 95%. Controller alerts use smoothed samples.'
+  $('note').textContent=recording&&after?'Only the initial utilization was recorded. Link states reflect the failure scenario.':'Occupancy stops at 100%. Traffic shows the raw port rate, which can exceed capacity during bursts. Amber starts at 80%, red at 95%. Controller alerts use smoothed samples.'
   for(const l of [...net.links].sort((a,b)=>(loadOf(b)??-1)-(loadOf(a)??-1))){
     const row=$('links').insertRow(),u=loadOf(l)
     row.insertCell().textContent='s'+l.source+' → s'+l.destination
@@ -240,7 +248,7 @@ function render(s){
     }else cell.textContent='—'
     row.insertCell().textContent=u==null?'—':rateLabel(free(l))
     const status=row.insertCell()
-    status.textContent=!l.operational?'Failed':u==null?'No sample':l.health||'Up'
+    status.textContent=!l.operational?'Failed':u==null?'No sample':rawLoad(l)>1?'Above capacity':l.health||'Up'
     status.style.color=!l.operational?'#c12d46':u==null?'#64748b':tint(u)
   }
 }
@@ -269,17 +277,38 @@ function traceFlow(f){
   if($('routes').value)pendingRoute=null
   route()
 }
+function missingRoute(f){
+  const net=state.network
+  const host=id=>net.hosts.find(h=>h.name==='h'+id)?.dpid
+  if(!host(f.src)||!host(f.dst))return 'Waiting for hosts'
+  const reached=new Set([host(f.src)])
+  for(const node of reached){
+    for(const l of net.links)if(l.operational&&l.source==node)reached.add(l.destination)
+  }
+  return reached.has(host(f.dst))?'Awaiting controller route':'No working path'
+}
 function showStreams(info){
   running=info.streams
   metrics()
   for(const id of inks.keys())if(!running.some(f=>f.id===id))inks.delete(id)
   for(const f of running)if(!inks.has(f.id))inks.set(f.id,palette.find(c=>![...inks.values()].includes(c)))
-  const failed=info.failed?.join('-')
-  if(failed)$('edge').value=failed
-  $('failLink').disabled=$('edge').disabled=!!failed
-  $('restoreLink').disabled=!failed
-  $('linkState').textContent=failed?'s'+failed.replace('-',' – s')+' down':''
-  route()
+  const down=(info.failed||[]).map(pair=>pair.join('-'))
+  const edge=$('edge')
+  const updateButtons=()=>{
+    $('failLink').disabled=!edge.value||down.includes(edge.value)
+    $('restoreLink').disabled=!down.includes(edge.value)
+    $('restoreAll').disabled=!down.length
+  }
+  for(const o of edge.options)o.text='s'+o.value.replace('-',' – s')+(down.includes(o.value)?' · down':'')
+  edge.onchange=updateButtons
+  updateButtons()
+  $('restoreAll').onclick=async()=>{
+    for(const k of down){
+      const [a,b]=k.split('-').map(Number)
+      if(!await control('link',{a,b,state:'up'}))break
+    }
+  }
+  $('linkState').textContent=down.length?'Down · '+down.map(k=>'s'+k.replace('-','–s')).join(', '):''
   $('session').textContent=running.length+'/6 active · '+running.reduce((n,f)=>n+f.rate,0)+' Kbps offered'
   $('flows').replaceChildren()
   $('livePaths').replaceChildren()
@@ -290,7 +319,7 @@ function showStreams(info){
     trace.textContent='h'+f.src+' → h'+f.dst+suffix(f.service)
     const chip=document.createElement('button')
     chip.style.setProperty('--ink',inks.get(f.id))
-    chip.textContent=trace.textContent+'  •  '+(r?r.path.map(n=>'s'+n).join(' → '):'Learning…')
+    chip.textContent=trace.textContent+'  •  '+(r?r.path.map(n=>'s'+n).join(' → '):missingRoute(f))
     if(r&&r.path.length>1){
       const hops=r.path.slice(1).map((b,i)=>state.network.links.find(l=>l.source==r.path[i]&&l.destination==b))
       if(hops.every(l=>l&&measured(l)))chip.textContent+=' · peak link '+percent(Math.max(...hops.map(loadOf)))
@@ -301,7 +330,7 @@ function showStreams(info){
     trace.onclick=()=>traceFlow(f)
     row.insertCell().append(trace)
     row.insertCell().textContent=f.rate+' Kbps'
-    row.insertCell().textContent=r?r.path.map(n=>'s'+n).join(' → '):'Learning…'
+    row.insertCell().textContent=r?r.path.map(n=>'s'+n).join(' → '):missingRoute(f)
     row.insertCell().textContent=r?.reason||'—'
     row.insertCell().textContent=Math.max(0,Math.ceil(f.until-Date.now()/1000))+' s'
     const stop=document.createElement('button')
@@ -398,6 +427,11 @@ async function refresh(){
     render({controller:{},network:{counts:{},links:[],hosts:[],switches:[]},active_paths:[],messages:['Waiting for a fresh controller update.']})
   }
   setTimeout(refresh,1000)
+}
+$('expand').onclick=()=>{
+  const wide=document.querySelector('.grid').classList.toggle('wide')
+  $('expand').textContent=wide?'Show traffic lab':'Expand topology'
+  $('expand').setAttribute('aria-pressed',wide)
 }
 $('routes').onchange=()=>{pendingRoute=null;route()}
 $('before').onclick=()=>replay(false)

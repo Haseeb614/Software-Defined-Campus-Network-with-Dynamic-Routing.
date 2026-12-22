@@ -49,7 +49,7 @@ class Streams:
         self.traffic = traffic
         self.active = {}
         self.history = []
-        self.failed = None
+        self.failed = set()
 
     def finish(self, sid, state):
         row = self.active.pop(sid)
@@ -74,18 +74,18 @@ class Streams:
         validate(data)
         self.refresh()
         if data["action"] == "link":
-            pair = sorted((data["a"], data["b"]))
+            pair = tuple(sorted((data["a"], data["b"])))
             net = self.traffic.network
             a, b = (net.get(f"s{i}") for i in pair)
             ports = a.connectionsTo(b)
             if not ports:
                 raise ValueError("These switches are not directly connected")
-            if self.failed and self.failed != pair:
-                raise ValueError("Restore the failed link first")
             net.configLinkStatus(a.name, b.name, data["state"])
-            self.failed = pair if data["state"] == "down" else None
+            self.failed.add(pair)
             if any(port.isUp() != (data["state"] == "up") for port in ports[0]):
                 raise ValueError("Link change incomplete. Restore the link and retry.")
+            if data["state"] == "up":
+                self.failed.discard(pair)
         if data["action"] == "stop":
             ids = [data["id"]] if "id" in data else list(self.active)
             for sid in ids:
@@ -106,7 +106,7 @@ class Streams:
             self.active[session.session_id] = dict(row, service=service, id=session.session_id, port=port,
                                                    state="Running", until=time.time()+data["seconds"])
         return {"state": "Running" if self.active else "Idle",
-                "failed": self.failed, "streams": list(self.active.values()), "history": self.history}
+                "failed": sorted(self.failed), "streams": list(self.active.values()), "history": self.history}
 
 
 @contextmanager

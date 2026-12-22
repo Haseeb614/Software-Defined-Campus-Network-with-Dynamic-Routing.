@@ -46,6 +46,7 @@ class ActiveRouteManager:
         self.cooldown_seconds = float(dynamic.get("cooldown_seconds", 5.0))
         self.max_reroutes = int(dynamic.get("max_reroutes_per_cycle", 4))
         self.active: dict[tuple[str, str, int], ActiveRoute] = {}
+        self.pending: set[tuple[str, str, int]] = set()
 
     def _decision(self, source_ip: str, destination_ip: str, dscp: int) -> tuple[RouteDecision, Any, Any, Any] | None:
         source = self.state.hosts_by_ip.get(source_ip)
@@ -90,6 +91,7 @@ class ActiveRouteManager:
             tuple(rule.dpid for rule in rules), dscp,
         )
         self.active[key] = route
+        self.pending.discard(key)
         event_type = "route_installed" if previous is None else ("route_refreshed" if previous.path == route.path else "route_changed")
         self.events.emit(
             event_type,
@@ -105,6 +107,10 @@ class ActiveRouteManager:
         )
         return route
 
+    def retry_disconnected(self) -> None:
+        for src, dst, dscp in list(self.pending):
+            self.ensure_route(src, dst, reason="link-restored", dscp=dscp)
+
     def reconsider(self, reason: str, affected_link: tuple[int, int] | None = None, *, failure: bool = False) -> int:
         changed = 0
         now = time.monotonic()
@@ -117,6 +123,7 @@ class ActiveRouteManager:
             selected = self._decision(*key)
             if selected is None:
                 self.active.pop(key, None)
+                self.pending.add(key)
                 self.events.emit(
                     "route_unreachable", active_policy=self.policy.name, source=key[0], destination=key[1],
                     previous_path=list(current.path), reason=reason,

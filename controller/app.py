@@ -115,6 +115,8 @@ class CampusController(app_manager.OSKenApp):
     def link_add(self, event: Any) -> None:
         link = link_from_osken(event.link)
         accepted = self.state.add_link(link.source, link.destination, link.source_port, link.destination_port)
+        if accepted and self.routes.pending:
+            self.routes.retry_disconnected()
         self.event_store.emit(
             "link_added" if accepted else "unexpected_link_rejected",
             active_policy=self.policy_name,
@@ -161,7 +163,12 @@ class CampusController(app_manager.OSKenApp):
         for statistic in event.msg.body:
             if statistic.port_no > event.msg.datapath.ofproto.OFPP_MAX:
                 continue
-            sample = self.port_monitor.process(dpid, statistic.port_no, statistic.tx_bytes)
+            # Replies may queue while the controller is busy. Port age travels
+            # with the counters and is independent of reply processing time.
+            age = None
+            if statistic.duration_sec < 0xffffffff and statistic.duration_nsec < 1_000_000_000:
+                age = statistic.duration_sec + statistic.duration_nsec / 1e9
+            sample = self.port_monitor.process(dpid, statistic.port_no, statistic.tx_bytes, port_age=age)
             if sample and sample["transition"]:
                 previous, current = sample["transition"]
                 link = sample["link"]

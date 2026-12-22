@@ -15,6 +15,7 @@ from monitoring.utilization import CounterSample, calculate_utilization
 class PortHistory:
     sample: CounterSample
     smoothed: float | None = None
+    switch_clock: bool = False
 
 
 class PortMonitor:
@@ -31,7 +32,8 @@ class PortMonitor:
             int(config["recovery_samples"]),
         )
 
-    def process(self, dpid: int, port: int, tx_bytes: int, timestamp: float | None = None) -> dict[str, Any] | None:
+    def process(self, dpid: int, port: int, tx_bytes: int, timestamp: float | None = None,
+                *, port_age: float | None = None) -> dict[str, Any] | None:
         now = time.monotonic() if timestamp is None else timestamp
         graph = self.state.graph_snapshot()
         target = None
@@ -43,8 +45,18 @@ class PortMonitor:
             return None
         source, destination, attributes = target
         key = (dpid, port)
-        current = CounterSample(int(tx_bytes), now)
+        switch_clock = port_age is not None and port_age > 0
+        current = CounterSample(int(tx_bytes), port_age if switch_clock else now)
         prior = self.history.get(key)
+        if prior and prior.switch_clock != switch_clock:
+            prior = None
+        if prior:
+            elapsed = current.monotonic_time - prior.sample.monotonic_time
+            if elapsed < 0 or current.tx_bytes < prior.sample.tx_bytes:
+                prior = None
+            elif elapsed < 0.25:
+                # Keep the baseline so the next poll includes these bytes.
+                return None
         result = calculate_utilization(
             prior.sample if prior else None,
             current,
@@ -52,7 +64,7 @@ class PortMonitor:
             self.ewma_alpha,
             prior.smoothed if prior else None,
         )
-        self.history[key] = PortHistory(current, prior.smoothed if result is None and prior else (result.smoothed_utilization if result else None))
+        self.history[key] = PortHistory(current, result.smoothed_utilization if result else None, switch_clock)
         if result is None:
             return None
         link = self.state.update_telemetry(
