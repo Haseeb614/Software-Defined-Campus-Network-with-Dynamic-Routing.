@@ -189,21 +189,30 @@ class CampusController(app_manager.OSKenApp):
         )
 
     def _monitor_loop(self) -> None:
+        studio = os.getenv("CAMPUS_PROFILE") == "studio"
+        next_poll = 0.0
         while True:
-            if os.getenv("CAMPUS_PROFILE") == "studio" and self.mode_file.exists():
+            switched = False
+            if studio and self.mode_file.exists():
                 version = self.mode_file.stat().st_mtime_ns
                 if version > self.mode_version:
                     requested = self.mode_file.read_text().strip()
-                    if requested in self.policies:
+                    if requested in self.policies and requested != self.policy_name:
                         self.policy_name = requested
                         self.routes.policy = self.policies[requested]
                         self.routes.reconsider("operator", failure=True)
-                        self.mode_version = version
-            for datapath in list(self.state.datapaths.values()):
-                parser = datapath.ofproto_parser
-                datapath.send_msg(parser.OFPPortStatsRequest(datapath, 0, datapath.ofproto.OFPP_ANY))
-            for link in self.port_monitor.mark_stale():
-                self.event_store.emit("telemetry_stale", active_policy=self.policy_name, affected_links=[link])
+                        switched = True
+                    self.mode_version = version
+            if time.monotonic() >= next_poll:
+                next_poll = time.monotonic() + self.interval
+                for datapath in list(self.state.datapaths.values()):
+                    parser = datapath.ofproto_parser
+                    datapath.send_msg(parser.OFPPortStatsRequest(datapath, 0, datapath.ofproto.OFPP_ANY))
+                for link in self.port_monitor.mark_stale():
+                    self.event_store.emit("telemetry_stale", active_policy=self.policy_name, affected_links=[link])
+            elif not switched:
+                hub.sleep(min(0.1, self.interval))
+                continue
             self.event_store.publish(
                 {
                     "controller": {
@@ -216,4 +225,4 @@ class CampusController(app_manager.OSKenApp):
                     "recent_events": list(self.event_store.history)[-100:],
                 }
             )
-            hub.sleep(self.interval)
+            hub.sleep(min(0.1, self.interval) if studio else self.interval)

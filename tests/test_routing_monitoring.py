@@ -23,6 +23,25 @@ def edge(utilization: float | None = 0.0, *, operational: bool = True) -> dict[s
 
 
 class RoutingTests(unittest.TestCase):
+    def test_mode_change_reuses_switch_decisions(self):
+        from unittest.mock import Mock
+        from routing.route_manager import ActiveRoute, ActiveRouteManager
+        state, flows = Mock(), Mock()
+        state.hosts_by_ip = {"a": Mock(dpid=4), "b": Mock(dpid=4), "c": Mock(dpid=5)}
+        state.graph_snapshot.return_value = nx.DiGraph([(4, 1), (1, 5)])
+        policy = Mock(wraps=BaselinePolicy())
+        policy.calculate.side_effect = BaselinePolicy().calculate
+        routes = ActiveRouteManager(state, policy, flows, Mock(), {})
+        for src, mark in [("a", 0), ("b", 0), ("b", 46)]:
+            routes.active[src, "c", mark] = ActiveRoute(src, "c", (4, 1, 5), 3,
+                "interactive" if mark else "dynamic", 1, 0, 0, "test", (), mark)
+        routes.reconsider("operator", failure=True)
+        state.graph_snapshot.assert_called_once()
+        policy.calculate.assert_called_once()
+        flows.install_ipv4_path.assert_not_called()
+        self.assertEqual(routes.active["a", "c", 0].policy, "baseline")
+        self.assertEqual(routes.active["b", "c", 46].policy, "interactive")
+
     def test_queued_replies_and_port_reset(self):
         from unittest.mock import Mock
         from monitoring.port_monitor import PortMonitor

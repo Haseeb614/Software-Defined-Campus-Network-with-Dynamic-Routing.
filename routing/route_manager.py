@@ -48,14 +48,21 @@ class ActiveRouteManager:
         self.active: dict[tuple[str, str, int], ActiveRoute] = {}
         self.pending: set[tuple[str, str, int]] = set()
 
-    def _decision(self, source_ip: str, destination_ip: str, dscp: int) -> tuple[RouteDecision, Any, Any, Any] | None:
+    def _decision(self, source_ip: str, destination_ip: str, dscp: int, *, graph=None, cache=None) -> tuple[RouteDecision, Any, Any, Any] | None:
         source = self.state.hosts_by_ip.get(source_ip)
         destination = self.state.hosts_by_ip.get(destination_ip)
         if source is None or destination is None:
             return None
-        graph = self.state.graph_snapshot()
-        decision = (service_path(graph, source.dpid, destination.dpid, dscp) if dscp in (46, 8)
-                    else self.policy.calculate(graph, source.dpid, destination.dpid))
+        if graph is None:
+            graph = self.state.graph_snapshot()
+        pair = (source.dpid, destination.dpid, dscp)
+        if cache is not None and pair in cache:
+            decision = cache[pair]
+        else:
+            decision = (service_path(graph, *pair) if dscp in (46, 8)
+                        else self.policy.calculate(graph, source.dpid, destination.dpid))
+            if cache is not None:
+                cache[pair] = decision
         return (decision, graph, source, destination) if decision else None
 
     def ensure_route(self, source_ip: str, destination_ip: str, reason: str = "new-traffic", dscp: int = 0) -> ActiveRoute | None:
@@ -114,13 +121,19 @@ class ActiveRouteManager:
     def reconsider(self, reason: str, affected_link: tuple[int, int] | None = None, *, failure: bool = False) -> int:
         changed = 0
         now = time.monotonic()
+        # Reuse switch paths only within this one operator-requested change.
+        switching = reason == "operator"
+        snapshot = self.state.graph_snapshot() if switching else None
+        decisions = {} if switching else None
         for key, current in list(self.active.items()):
+            if switching and current.dscp in (8, 46):
+                continue
             if changed >= self.max_reroutes and not failure:
                 break
             path_links = set(zip(current.path, current.path[1:]))
             if affected_link and affected_link not in path_links:
                 continue
-            selected = self._decision(*key)
+            selected = self._decision(*key, graph=snapshot, cache=decisions)
             if selected is None:
                 self.active.pop(key, None)
                 self.pending.add(key)
@@ -131,6 +144,8 @@ class ActiveRouteManager:
                 continue
             decision, graph, source, destination = selected
             if decision.path == current.path:
+                if switching:
+                    current.policy, current.cost, current.reason = decision.policy, decision.cost, decision.reason
                 continue
             if not failure:
                 if self.policy.name != "dynamic" or now - current.changed_at < self.cooldown_seconds:

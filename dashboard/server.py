@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -32,9 +33,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 mode = data.get("mode")
                 if mode not in ("baseline", "dynamic", "manual-s1", "manual-s2", "manual-s3"):
                     raise ValueError("Invalid policy")
-                request({"action": "status"})
                 file = self.state_path.parent.parent / "logs/studio-mode"
-                file.write_text(mode)
+                with tempfile.NamedTemporaryFile(mode="w", dir=file.parent, delete=False) as tmp:
+                    tmp.write(mode)
+                Path(tmp.name).replace(file)
                 result = {"state": "Policy requested"}
             else:
                 result = request(data)

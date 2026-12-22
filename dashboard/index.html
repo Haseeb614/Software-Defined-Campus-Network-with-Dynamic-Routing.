@@ -433,7 +433,7 @@ function studio(s){
     }
     $('start').onclick=()=>control('start')
     $('stop').onclick=()=>control('stop')
-    $('apply').onclick=()=>control('policy')
+    $('apply').onclick=applyMode
     $('studio').hidden=false
   }
   const peak=s.network.links.filter(measured).sort((a,b)=>b.measured_rate_bps-a.measured_rate_bps)[0]
@@ -445,21 +445,50 @@ function studio(s){
   $('meter').textContent='Busiest campus link · s'+peak.source+' → s'+peak.destination+' · '+rate.toFixed(1)+' Kbps · last 45 readings · peak '+max.toFixed(0)+' Kbps scale'
   $('trace').setAttribute('points',historyPoints.map((v,i)=>[600-(historyPoints.length-1-i)*13,62-v/max*58].join(',')).join(' '))
 }
-async function refresh(){
+let refreshTimer,reading=false,requestedMode=null
+function scheduleRefresh(ms){
+  clearTimeout(refreshTimer)
+  refreshTimer=setTimeout(refresh,ms)
+}
+function finishMode(message){
+  requestedMode=null
+  $('mode').disabled=$('apply').disabled=false
+  $('apply').textContent='Apply routing'
+  $('feedback').textContent=message
+}
+async function applyMode(){
+  const mode=$('mode').value
+  $('mode').disabled=$('apply').disabled=true
+  $('apply').textContent='Switching…'
+  $('feedback').textContent='Waiting for '+mode+' confirmation…'
   try{
-    const s=await (await fetch('/api/state')).json()
+    const res=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'policy',mode}),signal:AbortSignal.timeout(8000)})
+    const info=await res.json()
+    if(!res.ok||info.error)throw Error(info.error||'Routing request failed')
+    requestedMode={mode,until:Date.now()+15000}
+    scheduleRefresh(100)
+  }catch(e){finishMode(e.message)}
+}
+async function refresh(){
+  if(reading)return
+  reading=true
+  try{
+    const s=await (await fetch('/api/state',{signal:AbortSignal.timeout(4000)})).json()
     if(!s.controller.healthy)throw Error()
     s.messages=(s.recent_events||[]).filter(e=>/link|route|fail/.test(e.event_type)).slice(-5).reverse().map(e=>e.timestamp.slice(11,19)+' UTC · '+e.event_type.replaceAll('_',' ')+' '+(e.affected_links||[]).join(' '))
     render(s)
     studio(s)
-    await control('status')
+    if(requestedMode?.mode===s.controller.active_policy)finishMode('Active routing · '+s.controller.active_policy)
+    if(!requestedMode)await control('status')
   }catch{
-    $('fault').hidden=true
-    $('sessions').hidden=true
-    $('studio').hidden=true
-    render({controller:{},network:{counts:{},links:[],hosts:[],switches:[]},active_paths:[],messages:['Waiting for a fresh controller update.']})
+    $('status').className=''
+    $('status').textContent=state?'Showing last snapshot · reconnecting…':'Waiting for controller…'
+  }finally{
+    reading=false
+    if(requestedMode&&Date.now()>requestedMode.until)finishMode('Mode change unconfirmed. Check the routing heading.')
+    scheduleRefresh(requestedMode?200:1000)
   }
-  setTimeout(refresh,1000)
 }
 $('expand').onclick=()=>{
   const wide=document.querySelector('.grid').classList.toggle('wide')
