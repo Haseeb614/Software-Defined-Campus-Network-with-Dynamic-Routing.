@@ -34,6 +34,9 @@ class StudioTests(unittest.TestCase):
     def test_controls(self):
         data = dict(action="start", src=1, dst=13, rate=940, seconds=20)
         self.assertEqual(validate(data), data)
+        self.assertEqual(validate(data | {"seconds": 240})["seconds"], 240)
+        with self.assertRaises(ValueError):
+            validate(data | {"seconds": 241})
         for invalid in [dict(service="unknown"), dict(src=13), dict(dst=16), dict(rate=5001), dict(seconds=-1), dict(action="other")]:
             with self.assertRaises(ValueError):
                 validate(data | invalid)

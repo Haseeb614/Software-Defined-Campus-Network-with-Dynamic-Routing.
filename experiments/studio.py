@@ -23,7 +23,7 @@ def validate(data):
         ) or data["a"] == data["b"]:
             raise ValueError("Choose a campus switch link")
     if data["action"] == "start":
-        for field, limit in [("src", 15), ("dst", 15), ("rate", 5000), ("seconds", 60)]:
+        for field, limit in [("src", 15), ("dst", 15), ("rate", 5000), ("seconds", 240)]:
             if type(data.get(field)) is not int or not 1 <= data[field] <= limit:
                 raise ValueError("Invalid " + field)
         if data.get("service", "default") not in tuple(MARKS):

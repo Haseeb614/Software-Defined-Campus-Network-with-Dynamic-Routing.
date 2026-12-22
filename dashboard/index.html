@@ -43,7 +43,7 @@ article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-
 <div class="row">
 <label>Source<select id="src"></select></label><label>Destination<select id="dst"></select></label>
 <label>Traffic class<select id="service"><option value="default">Use routing mode</option><option value="interactive">Interactive · delay</option><option value="bulk">Bulk · bandwidth</option></select></label><label>UDP · Kbps<input type="number" id="rate" min="1" max="5000" value="940"></label>
-<label>Seconds<input type="number" id="seconds" min="1" max="60" value="20"></label>
+<label>Seconds (1–240)<input type="number" id="seconds" min="1" max="240" value="20"></label>
 <button id="start">Add stream</button><button id="compare">Compare classes</button><button id="demo">Start 3 pairs</button><button id="stop">Stop all</button></div>
 <div class="row"><label>Routing mode<select id="mode"><option value="dynamic">Dynamic · load aware</option><option value="baseline">Baseline · fewest hops</option>
 <option value="manual-s1">Manual · via s1</option><option value="manual-s2">Manual · via s2</option><option value="manual-s3">Manual · via s3</option></select></label>

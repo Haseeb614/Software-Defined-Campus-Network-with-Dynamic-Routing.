@@ -16,7 +16,7 @@ The studio has four departments, seven switches and 15 hosts (30 links total, 30
 The former Library hosts h10, h11 and h12 belong to Computer Science, AI Lab and Administration respectively.
 To test failover, start h1 to h4. Under **Campus topology**, select a switch link on the displayed route, click **Fail link**, watch the colored path change and click **Restore link**. Only one link can be down at a time.
 Standard experiments retain their original topology. Only the loopback studio
-accepts bounded traffic controls (up to six streams, each 1–5000 Kbps, 1–60 seconds).
+accepts bounded traffic controls (up to six streams, each 1–5000 Kbps, 1–240 seconds).
 The offline replay has no traffic controls.
 
 ## Verified congestion comparison · 21 December 2026
