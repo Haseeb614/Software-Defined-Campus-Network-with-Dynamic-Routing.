@@ -15,7 +15,14 @@ class StudioTests(unittest.TestCase):
     @patch.dict(os.environ, CAMPUS_PROFILE="studio")
     def test_expanded_campus(self):
         config = campus_profile("configs/campus_network.yaml")
-        self.assertEqual(validate_topology(config, require_campus=True)["links"], 33)
+        self.assertEqual(validate_topology(config, require_campus=True)["links"], 30)
+        self.assertEqual(len({h["segment"] for h in config["hosts"]}), 4)
+        self.assertFalse(any(h["switch"] == "s7" for h in config["hosts"]))
+
+    def test_link_control(self):
+        for a, b in [(1, 7), (1, 1), ("h1", 2), (True, 2)]:
+            with self.assertRaises(ValueError):
+                validate(dict(action="link", a=a, b=b, state="down"))
 
     def test_manual_fallback(self):
         graph = nx.DiGraph([(4, 1), (1, 8), (4, 3), (3, 8)])

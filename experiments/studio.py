@@ -14,8 +14,14 @@ SOCKET = "/run/sdn-campus-studio.sock"
 
 
 def validate(data):
-    if not isinstance(data, dict) or data.get("action") not in ("start", "stop", "status"):
+    if not isinstance(data, dict) or data.get("action") not in ("start", "stop", "status", "link"):
         raise ValueError("Unknown action")
+    if data["action"] == "link":
+        if data.get("state") not in ("down", "up") or any(
+            type(data.get(k)) is not int or data[k] not in (1, 2, 3, 4, 5, 6, 8)
+            for k in ("a", "b")
+        ) or data["a"] == data["b"]:
+            raise ValueError("Choose a campus switch link")
     if data["action"] == "start":
         for field, limit in [("src", 15), ("dst", 15), ("rate", 5000), ("seconds", 60)]:
             if type(data.get(field)) is not int or not 1 <= data[field] <= limit:
@@ -43,6 +49,7 @@ class Streams:
         self.traffic = traffic
         self.active = {}
         self.history = []
+        self.failed = None
 
     def finish(self, sid, state):
         row = self.active.pop(sid)
@@ -66,6 +73,19 @@ class Streams:
     def handle(self, data):
         validate(data)
         self.refresh()
+        if data["action"] == "link":
+            pair = sorted((data["a"], data["b"]))
+            net = self.traffic.network
+            a, b = (net.get(f"s{i}") for i in pair)
+            ports = a.connectionsTo(b)
+            if not ports:
+                raise ValueError("These switches are not directly connected")
+            if self.failed and self.failed != pair:
+                raise ValueError("Restore the failed link first")
+            net.configLinkStatus(a.name, b.name, data["state"])
+            self.failed = pair if data["state"] == "down" else None
+            if any(port.isUp() != (data["state"] == "up") for port in ports[0]):
+                raise ValueError("Link change incomplete. Restore the link and retry.")
         if data["action"] == "stop":
             ids = [data["id"]] if "id" in data else list(self.active)
             for sid in ids:
@@ -86,7 +106,7 @@ class Streams:
             self.active[session.session_id] = dict(row, service=service, id=session.session_id, port=port,
                                                    state="Running", until=time.time()+data["seconds"])
         return {"state": "Running" if self.active else "Idle",
-                "streams": list(self.active.values()), "history": self.history}
+                "failed": self.failed, "streams": list(self.active.values()), "history": self.history}
 
 
 @contextmanager

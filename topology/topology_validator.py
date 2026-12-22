@@ -123,7 +123,7 @@ def validate_topology(config: dict[str, Any], *, require_campus: bool = False) -
             errors.append(f"access switch {name} lacks two independent core uplinks")
 
     if require_campus:
-        expected = (15, 8, 33, 18) if config.get("name") == "campus-studio" else (15, 8, 28, 13)
+        expected = (15, 7, 30, 15) if config.get("name") == "campus-studio" else (15, 8, 28, 13)
         actual = (len(hosts), len(switches), len(links), inter_switch)
         if actual != expected:
             errors.append(f"campus inventory {actual} does not match expected {expected}")

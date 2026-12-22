@@ -32,7 +32,7 @@ for _ in range(90):
         continue
     data = json.loads(state.read_text())
     counts = data["network"]["counts"]
-    if counts["discovered_directed_links"] != 36 or counts["connected_switches"] != 8:
+    if counts["discovered_directed_links"] != 30 or counts["connected_switches"] != 7:
         continue
     if not sent:
         subprocess.run(["screen","-S","sdn-campus","-p","0","-X","stuff","pingall\r"],check=True)

@@ -51,12 +51,23 @@ Invoke-Guest "cd ~/SDN-Campus-Network && bash scripts/platform.sh start $Policy 
 $TunnelPidFile = Join-Path $Root 'logs\dashboard-tunnel.pid'
 $existing = Get-NetTCPConnection -LocalPort $DashboardPort -State Listen -ErrorAction SilentlyContinue
 if (-not $existing) {
-    $proc = Start-Process -WorkingDirectory $Root -FilePath 'ssh.exe' -ArgumentList (@('-i',('"'+$Key+'"')) + $SshCommon[2..($SshCommon.Length-1)] + @('-N', '-L', "${DashboardPort}:127.0.0.1:${DashboardPort}", $Target)) -PassThru -WindowStyle Hidden
+    $forward = @('-N', '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=15',
+                 '-o', 'ServerAliveCountMax=3', '-L', "127.0.0.1:${DashboardPort}:127.0.0.1:${DashboardPort}", $Target)
+    $proc = Start-Process -WorkingDirectory $Root -FilePath 'ssh.exe' -ArgumentList (@('-i',('"'+$Key+'"')) + $SshCommon[2..($SshCommon.Length-1)] + $forward) -PassThru -WindowStyle Hidden
     Set-Content -LiteralPath $TunnelPidFile -Value $proc.Id
-    Start-Sleep -Seconds 2
 }
-$state = Invoke-RestMethod "http://127.0.0.1:$DashboardPort/api/state" -TimeoutSec 5
-if ($state.controller.active_policy -ne $Policy -or $state.network.counts.discovered_hosts -ne 15 -or !$state.controller.healthy) { throw 'Live controller verification failed.' }
+$deadline = [DateTime]::UtcNow.AddSeconds(45)
+do {
+    if ($proc -and $proc.HasExited) { throw "SSH tunnel exited. Check local port $DashboardPort and SSH access." }
+    try {
+        $snapshot = Invoke-RestMethod "http://127.0.0.1:$DashboardPort/api/state" -TimeoutSec 4
+        $ready = $snapshot.controller.healthy -and $snapshot.controller.active_policy -eq $Policy -and
+                 $snapshot.network.counts.discovered_hosts -eq 15 -and $snapshot.network.counts.connected_switches -eq 7
+        if ($ready) { break }
+    } catch { $ready = $false }
+    Start-Sleep -Seconds 1
+} while ([DateTime]::UtcNow -lt $deadline)
+if (!$ready) { throw "Dashboard did not report a healthy campus on port $DashboardPort within 45 seconds." }
 if (-not $NoBrowser) { Start-Process "http://127.0.0.1:$DashboardPort/" }
 Write-Host ''
 Write-Host 'SDN Campus Network is running.' -ForegroundColor Green

@@ -22,12 +22,17 @@ text{text-anchor:middle;font-weight:650;font-size:15px;fill:#28415f}
 #studio .row{align-items:end;margin-top:12px}
 #studio button{background:#1753b7;color:white}#studio #stop{background:#a53343}
 #studio output{font-weight:650;color:#135c60}#studio svg{height:65px;background:#eef6f9}
-.departments{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-size:12px;color:#29547a}
+.departments{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:12px;color:#29547a}
 main{max-width:1550px;padding:14px 3%}.grid{grid-template-columns:minmax(325px,31%) minmax(0,1fr);align-items:start}
 .grid section:last-child{position:sticky;top:10px}#studio .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#studio .row:first-child{display:flex;margin:0}
 #studio label{min-width:0}#studio select{padding:7px 4px}#studio button{padding:8px;font-size:13px}#studio #demo,#studio #compare{color:#1753b7;background:#edf4ff}
 article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-wrap:wrap;gap:6px}#livePaths button{font-size:13px;padding:5px 9px}
 @media(max-width:840px){.grid{grid-template-columns:minmax(0,1fr)}.grid section:last-child{grid-row:1;z-index:2;top:0;padding:8px}.grid section:last-child p,.grid section:last-child h2{display:none}#map{max-height:31vh}.departments{font-size:10px}#livePaths{overflow:auto;flex-wrap:nowrap}#livePaths button{white-space:nowrap}}
+#fault:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+#fault select{width:auto;padding:7px}#fault button{padding:8px 12px;font-size:13px}
+#failLink{background:#b62340}#restoreLink{background:#08776d}#fault button:disabled{opacity:.42;cursor:default}
+#livePaths button{border:1px solid var(--ink);color:var(--ink);background:white}
+#livePaths button[aria-pressed=true]{background:var(--ink);color:white}
 </style>
 <header><nav><h1>SDN Campus Network</h1><span id="status">Connecting</span></nav></header>
 <main>
@@ -46,9 +51,13 @@ article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-
 <p>Compare classes starts two streams on this pair. Marked streams use their own policies. Routing mode applies to unmarked streams.</p>
 </section>
 <section><h2>Campus topology</h2>
-<p><b style="color:#1753b7">Selected</b> · <b style="color:#078978">Other streams</b> · Red indicates failure</p>
+<div id="fault" hidden>
+<label>Switch link <select id="edge"></select></label>
+<button id="failLink">Fail link</button><button id="restoreLink" disabled>Restore link</button>
+<span id="linkState" role="status"></span></div>
+<p>Each stream has its own color. Moving dots show direction. Red dashes mark a failed link.</p>
 <div id="livePaths"></div><svg id="map" viewBox="0 0 800 385" role="img" aria-label="Campus switches and attached hosts"></svg>
-<div class="departments"><b>Computer Science</b><b>AI Lab</b><b>Administration</b><b>Library</b><b>Data Center</b></div>
+<div class="departments"><b>Computer Science</b><b>AI Lab</b><b>Administration</b><b>Data Center</b></div>
 </section>
 </div><section id="sessions" hidden><h2>Active streams</h2><p>Run up to six pairs. The preset sends h1, h4 and h10 to h13 using the rate and duration above. Click a pair to trace its controller path below.</p>
 <div class="scroll"><table><thead><tr><th>Pair</th><th>Offered</th><th>Controller path</th><th>Route reason</th><th>Session</th><th></th></tr></thead><tbody id="flows"></tbody></table></div>
@@ -65,6 +74,8 @@ let after=false,state
 const key=(a,b)=>[a,b].sort().join('-')
 const suffix=c=>c&&c!=='default'?' · '+c:''
 const pair=r=>r.source_ip+' → '+r.destination_ip+suffix(({46:'interactive',8:'bulk'})[r.dscp])
+const palette=['#1859cf','#b02989','#00806b','#ad5300','#703ac5','#00738f']
+const inks=new Map()
 function draw(path){
   const map=$('map'),net=state.network
   map.replaceChildren()
@@ -76,44 +87,53 @@ function draw(path){
     return el
   }
   const pos={1:[155,115],2:[400,42],3:[645,115]}
-  for(let i=4;i<=8;i++)pos[i]=[80+(i-4)*160,242]
+  const access=net.switches.map(s=>s.dpid_decimal).filter(n=>n>3).sort()
+  access.forEach((n,i)=>pos[n]=[(i+.5)*800/access.length,237])
+  for(const n of access){
+    const hosts=net.hosts.filter(h=>h.dpid==n).sort((a,b)=>a.port-b.port)
+    hosts.forEach((h,i)=>pos[h.name]=[pos[n][0]+(i-(hosts.length-1)/2)*44,327])
+  }
   function line([x1,y1],[x2,y2],stroke,width,dash=''){
     shape('line',{x1,y1,x2,y2,stroke,'stroke-width':width,'stroke-dasharray':dash})
   }
   const chosen=path.slice(1).map((v,i)=>key(path[i],v))
-  const busy=new Set()
-  for(const f of running){
-    const p=state.active_paths.find(r=>pair(r)===flowPair(f))?.path||[]
-    p.slice(1).forEach((v,i)=>busy.add(key(p[i],v)))
-  }
   const edges=new Map()
   for(const l of net.links){
     const k=key(l.source,l.destination)
-    const color=!l.operational?'#ce3543':l.health?.includes('congested')?'#df7900':chosen.includes(k)?'#2165ed':busy.has(k)?'#078978':'#a8bbce'
-    if(!edges.has(k)||color!=='#a8bbce')edges.set(k,color)
+    const severity=!l.operational?2:l.health?.includes('congested')?1:0
+    edges.set(k,Math.max(edges.get(k)||0,severity))
   }
-  for(const [k,color] of [...edges].sort((a,b)=>Number(chosen.includes(a[0]))-Number(chosen.includes(b[0])))){
+  for(const [k,severity] of edges){
     const [a,b]=k.split('-')
-    line(pos[a],pos[b],color,color==='#a8bbce'?1.5:5,color==='#ce3543'?'9 5':'')
-    if(chosen.includes(k)&&!recording){
-      const [x,y]=pos[a],[u,v]=pos[b]
-      const dot=shape('circle',{r:5,fill:'#08bca5'})
-      if(running.some(f=>flowPair(f)===$('routes').value)){
-        const rev=path.indexOf(+a)>path.indexOf(+b)
-        const m=shape('animateMotion',{path:rev?'M'+u+' '+v+' L'+x+' '+y:'M'+x+' '+y+' L'+u+' '+v,dur:'0.9s',repeatCount:'indefinite'})
-        dot.append(m)
-        m.beginElement?.()
-      }else dot.remove()
-    }
+    const focus=!running.length&&chosen.includes(k)
+    line(pos[a],pos[b],severity===2?'#d32243':severity?'#df7900':focus?'#2165ed':'#aabed2',severity||focus?1.6:.85,severity===2?'6 4':'')
   }
+  for(const h of net.hosts)line(pos[h.dpid],pos[h.name],'#afc1d4',.9)
+  // Allocate parallel lanes per physical segment, including shared host ports.
+  const lanes=new Map()
+  for(const f of running){
+    const p=state.active_paths.find(r=>pair(r)===flowPair(f))?.path
+    if(!p?.length)continue
+    const nodes=['h'+f.src,...p,'h'+f.dst]
+    nodes.slice(1).forEach((b,i)=>{
+      const a=nodes[i],k=key(a,b)
+      if(!pos[a]||!pos[b]||edges.get(k)===2)return
+      if(!lanes.has(k))lanes.set(k,[])
+      lanes.get(k).push({a,b,f})
+    })
+  }
+  for(const group of lanes.values())group.forEach(({a,b,f},i)=>{
+    const [x,y]=pos[a],[u,v]=pos[b],len=Math.hypot(u-x,v-y)
+    const d=(i-(group.length-1)/2)*4*(String(a)<String(b)?1:-1)
+    const dx=d*(v-y)/len,dy=d*(x-u)/len,color=inks.get(f.id)
+    const track='M'+(x+dx)+' '+(y+dy)+' L'+(u+dx)+' '+(v+dy)
+    shape('path',{d:track,stroke:color,'stroke-width':1.65,fill:'none','data-stream':f.id})
+    const dot=shape('circle',{r:2.7,fill:color})
+    dot.append(shape('animateMotion',{path:track,dur:'0.85s',repeatCount:'indefinite'}))
+  })
   for(const h of net.hosts){
-    const x=pos[h.dpid][0]+(h.port-4)*47
-    const active=running.filter(f=>h.name==='h'+f.src||h.name==='h'+f.dst)
-    const selected=active.some(f=>flowPair(f)===$('routes').value)
-    const accent=selected?'#2165ed':'#078978'
-    line(pos[h.dpid],[x,324],active.length?accent:'#afc1d4',active.length?4:2)
-    if(active.length)shape('rect',{x:x-19,y:309,width:38,height:34,rx:8,fill:'white',stroke:accent,'stroke-width':2})
-    const color=h.discovered?(active.length?accent:'#087f70'):'#8092a6'
+    const [x]=pos[h.name]
+    const color=h.discovered?'#087f70':'#8092a6'
     shape('rect',{x:x-14,y:314,width:28,height:19,rx:4,fill:color})
     line([x-8,337],[x+8,337],color,3)
     shape('text',{x,y:359},h.name)
@@ -203,6 +223,14 @@ function traceFlow(f){
 }
 function showStreams(info){
   running=info.streams
+  for(const id of inks.keys())if(!running.some(f=>f.id===id))inks.delete(id)
+  for(const f of running)if(!inks.has(f.id))inks.set(f.id,palette.find(c=>![...inks.values()].includes(c)))
+  const failed=info.failed?.join('-')
+  if(failed)$('edge').value=failed
+  $('failLink').disabled=$('edge').disabled=!!failed
+  $('restoreLink').disabled=!failed
+  $('linkState').textContent=failed?'s'+failed.replace('-',' – s')+' down':''
+  route()
   $('session').textContent=running.length+'/6 active · '+running.reduce((n,f)=>n+f.rate,0)+' Kbps offered'
   $('flows').replaceChildren()
   $('livePaths').replaceChildren()
@@ -212,6 +240,7 @@ function showStreams(info){
     const trace=document.createElement('button')
     trace.textContent='h'+f.src+' → h'+f.dst+suffix(f.service)
     const chip=document.createElement('button')
+    chip.style.setProperty('--ink',inks.get(f.id))
     chip.textContent=trace.textContent+'  •  '+(r?r.path.map(n=>'s'+n).join(' → '):'Learning…')
     chip.setAttribute('aria-pressed',String($('routes').value===flowPair(f)))
     chip.onclick=()=>traceFlow(f)
@@ -255,6 +284,18 @@ async function control(action,extra={}){
   }catch(e){$('feedback').textContent=e.message}
 }
 function studio(s){
+  $('fault').hidden=false
+  const edge=$('edge')
+  for(const l of s.network.links){
+    const k=key(l.source,l.destination)
+    if(![...edge.options].some(o=>o.value===k))edge.add(new Option('s'+k.replace('-',' – s'),k))
+  }
+  function changeLink(state){
+    const [a,b]=edge.value.split('-').map(Number)
+    return control('link',{a,b,state})
+  }
+  $('failLink').onclick=()=>changeLink('down')
+  $('restoreLink').onclick=()=>changeLink('up')
   $('sessions').hidden=false
   $('studio').hidden=false
   if(!$('src').options.length){
@@ -298,6 +339,7 @@ async function refresh(){
     studio(s)
     await control('status')
   }catch{
+    $('fault').hidden=true
     $('sessions').hidden=true
     $('studio').hidden=true
     render({controller:{},network:{counts:{},links:[],hosts:[],switches:[]},active_paths:[],messages:['Waiting for a fresh controller update.']})

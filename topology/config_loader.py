@@ -30,7 +30,19 @@ def campus_profile(path):
     profile = os.getenv("CAMPUS_PROFILE")
     if profile == "studio":
         topology["name"] = "campus-studio"
-        for access, core, port in [(4,3,6), (5,3,7), (6,2,7), (7,1,6), (8,1,7)]:
+        # Retire the library switch but preserve existing host addresses.
+        topology["switches"] = [s for s in topology["switches"] if s["name"] != "s7"]
+        segments = {s["name"]: s.get("segment") for s in topology["switches"]}
+        moved = {"h10": "s4", "h11": "s5", "h12": "s6"}
+        for host in topology["hosts"]:
+            if host["name"] in moved:
+                switch = moved[host["name"]]
+                host.update(switch=switch, switch_port=7, segment=segments[switch])
+        for link in topology["links"]:
+            if link["a"] in moved:
+                link.update(b=moved[link["a"]], b_port=7)
+        topology["links"] = [l for l in topology["links"] if "s7" not in (l["a"], l["b"])]
+        for access, core, port in [(4,3,6), (5,3,7), (6,2,7), (8,1,7)]:
             topology["links"].append(dict(a=f"s{access}", b=f"s{core}", a_port=6,
                                           b_port=port, kind="uplink", bandwidth_mbps=25, delay_ms=5))
     if profile in ("lab5", "lab1"):
