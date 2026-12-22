@@ -49,9 +49,9 @@ class StudioTests(unittest.TestCase):
     def test_controls(self):
         data = dict(action="start", src=1, dst=13, rate=940, seconds=20)
         self.assertEqual(validate(data), data)
-        self.assertEqual(validate(data | {"seconds": 240})["seconds"], 240)
+        self.assertEqual(validate(data | {"seconds": 400})["seconds"], 400)
         with self.assertRaises(ValueError):
-            validate(data | {"seconds": 241})
+            validate(data | {"seconds": 401})
         for invalid in [dict(service="unknown"), dict(src=13), dict(dst=16), dict(rate=5001), dict(seconds=-1), dict(action="other")]:
             with self.assertRaises(ValueError):
                 validate(data | invalid)
@@ -70,14 +70,14 @@ class StudioTests(unittest.TestCase):
         pool.handle(request)
         with self.assertRaises(ValueError):
             pool.handle(request)
-        for src in range(2, 7):
+        for src in range(2, 10):
             pool.handle(dict(request, src=src))
-        self.assertEqual(len({r["port"] for r in pool.active.values()}), 6)
+        self.assertEqual(len({r["port"] for r in pool.active.values()}), 9)
         with self.assertRaises(ValueError):
-            pool.handle(dict(request, src=7))
+            pool.handle(dict(request, src=10))
         pool.handle(dict(action="stop", id="h1"))
         traffic.stop.assert_called_once_with("h1")
-        self.assertEqual(len(pool.active), 5)
+        self.assertEqual(len(pool.active), 8)
         pool.handle(dict(action="stop"))
         self.assertFalse(pool.active)
 

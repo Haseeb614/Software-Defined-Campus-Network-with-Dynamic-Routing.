@@ -11,6 +11,8 @@ from routing.classes import MARKS
 from experiments.traffic_manager import TrafficManager
 
 SOCKET = "/run/sdn-campus-studio.sock"
+MAX_STREAMS = 9
+MAX_SECONDS = 400
 
 
 def validate(data):
@@ -23,7 +25,7 @@ def validate(data):
         ) or data["a"] == data["b"]:
             raise ValueError("Choose a campus switch link")
     if data["action"] == "start":
-        for field, limit in [("src", 15), ("dst", 15), ("rate", 5000), ("seconds", 240)]:
+        for field, limit in [("src", 15), ("dst", 15), ("rate", 5000), ("seconds", MAX_SECONDS)]:
             if type(data.get(field)) is not int or not 1 <= data[field] <= limit:
                 raise ValueError("Invalid " + field)
         if data.get("service", "default") not in tuple(MARKS):
@@ -59,7 +61,7 @@ class Streams:
             row["bps"] = json.loads(path.read_text())["end"]["sum"]["bits_per_second"]
         except (OSError, KeyError, ValueError, TypeError):
             pass
-        self.history = [row, *self.history[:5]]
+        self.history = [row, *self.history[:MAX_STREAMS-1]]
 
     def refresh(self):
         self.traffic.refresh()
@@ -93,13 +95,13 @@ class Streams:
                     self.traffic.stop(sid)
                     self.finish(sid, "Stopped")
         if data["action"] == "start":
-            if len(self.active) >= 6:
-                raise ValueError("Six streams are already running")
+            if len(self.active) >= MAX_STREAMS:
+                raise ValueError(f"Limit of {MAX_STREAMS} streams reached")
             service = data.get("service", "default")
             if any((r["src"], r["dst"], r["service"]) == (data["src"], data["dst"], service) for r in self.active.values()):
                 raise ValueError("That pair is running. Choose another pair.")
             used = {r["port"] for r in self.active.values()}
-            port = next(p for p in range(5305, 5311) if p not in used)
+            port = next(p for p in range(5305, 5305 + MAX_STREAMS) if p not in used)
             session = self.traffic.start_udp("h%d" % data["src"], "h%d" % data["dst"],
                                              "%dK" % data["rate"], data["seconds"], port, dscp=MARKS[service])
             row = {k: data[k] for k in ("src", "dst", "rate", "seconds")}

@@ -17,7 +17,8 @@ Studio links use 10 Mbps for hosts, 5 Mbps between core switches, 2 Mbps for pri
 The former Library hosts h10, h11 and h12 belong to Computer Science, AI Lab and Administration respectively.
 To test failover, start h1 to h4. Under **Campus topology**, select a switch link on the displayed route and click **Fail link**. Repeat for additional failures. Select a down link to restore it individually or use **Restore all**. Removing all paths interrupts traffic until connectivity returns. Click a colored stream button or line to highlight its path. Click again to show all colors. **Focus map** hides the traffic controls.
 Standard experiments retain their original topology. Only the loopback studio
-accepts bounded traffic controls (up to six streams, each 1–5000 Kbps, 1–240 seconds).
+accepts bounded traffic controls (up to nine streams, each 1–5000 Kbps, 1–400 seconds).
+Open **Directional links** above the topology for the full live table. Its collapsed view shows the busiest directions.
 The offline replay has no traffic controls.
 
 ## Verified congestion comparison · 21 December 2026

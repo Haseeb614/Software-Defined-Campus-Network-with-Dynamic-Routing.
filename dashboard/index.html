@@ -108,6 +108,15 @@ main,.grid,.console,#stats{gap:8px}
   .topology{padding-block:5px}
   .mapScroll{margin-top:3px}
 }
+#directional{margin-bottom:6px;background:#f2f6fb;border-radius:9px;padding:5px 12px}
+#directional summary{color:#19385b;cursor:pointer;font-size:13px;font-weight:650}
+#topLinks{display:inline-flex;gap:18px;flex-wrap:wrap;margin-left:18px;font-weight:500;font-variant-numeric:tabular-nums}
+#topLinks b{color:var(--tone)}
+#directional .scroll{background:white}
+#directional summary::after{content:'View all';float:right;color:#1753b7}
+#directional[open] summary::after{content:'Collapse'}
+@media(max-width:1000px){#topLinks span:not(:first-child){display:none}}
+@media(max-width:580px){#topLinks{display:none}}
 </style>
 <header><nav><h1>SDN Campus Network</h1><span id="status">Connecting</span></nav></header>
 <main>
@@ -117,14 +126,14 @@ main,.grid,.console,#stats{gap:8px}
 <div class="row">
 <label>Source<select id="src"></select></label><label>Destination<select id="dst"></select></label>
 <label>Traffic class<select id="service"><option value="default">Use routing mode</option><option value="interactive">Interactive · delay</option><option value="bulk">Bulk · bandwidth</option></select></label><label>UDP · Kbps<input type="number" id="rate" min="1" max="5000" value="940"></label>
-<label>Seconds (1–240)<input type="number" id="seconds" min="1" max="240" value="20"></label>
+<label>Seconds (1–400)<input type="number" id="seconds" min="1" max="400" value="20"></label>
 <button id="start">Add stream</button><button id="compare" title="Start interactive and bulk streams on this pair using their own routing policies">Compare classes</button><button id="demo">Start 3 pairs</button><button id="stop">Stop all</button></div>
 <div class="row"><label>Routing mode<select id="mode"><option value="dynamic">Dynamic · load aware</option><option value="baseline">Baseline · fewest hops</option>
 <option value="manual-s1">Manual · via s1</option><option value="manual-s2">Manual · via s2</option><option value="manual-s3">Manual · via s3</option></select></label>
 <button id="apply">Apply routing</button><span id="feedback" role="status"></span></div>
 <p>Compare classes starts two streams on this pair. Marked streams use their own policies. Routing mode applies to unmarked streams.</p>
 </section><div id="stats"></div></div>
-<section class="topology"><div class="row mapTools"><h2>Campus topology</h2>
+<section class="topology"><details id="directional"><summary>Directional links <span id="topLinks"></span></summary><p id="note"></p><div class="scroll"><table><thead><tr><th>From → To</th><th>Traffic</th><th>Capacity</th><th>Used</th><th>Available</th><th>State</th></tr></thead><tbody id="links"></tbody></table></div></details><div class="row mapTools"><h2>Campus topology</h2>
 <div id="fault" hidden>
 <label>Switch link <select id="edge"></select></label>
 <button id="failLink">Fail link</button><button id="restoreLink" disabled>Restore link</button>
@@ -133,13 +142,13 @@ main,.grid,.console,#stats{gap:8px}
 <div id="livePaths"></div><div class="mapScroll"><div class="mapCanvas"><svg id="map" viewBox="0 0 1120 375" role="img" aria-label="Campus switches and attached hosts"></svg>
 <div class="departments"><b>Computer Science</b><b>AI Lab</b><b>Administration</b><b>Data Center</b></div></div></div>
 </section>
-</div><section id="sessions" hidden><h2>Active streams</h2><p>Run up to six pairs. The preset sends h1, h4 and h10 to h13 using the rate and duration above. Click a pair to trace its controller path below.</p>
+</div><section id="sessions" hidden><h2>Active streams</h2><p>Run up to nine pairs. The preset sends h1, h4 and h10 to h13 using the rate and duration above. Click a pair to trace its controller path below.</p>
 <div class="scroll"><table><thead><tr><th>Pair</th><th>Offered</th><th>Controller path</th><th>Route reason</th><th>Session</th><th></th></tr></thead><tbody id="flows"></tbody></table></div>
 <details><summary>Recent results</summary><div id="results"></div></details>
 <p id="meter"></p>
 <svg viewBox="0 0 600 65" preserveAspectRatio="none"><polyline id="trace" stroke="#087f70" fill="none" stroke-width="3"/></svg>
 </section><section><h2>Route explorer</h2><p id="count"></p><select id="routes" aria-label="Select route"></select><div id="path"></div><div id="events"></div></section>
-<section><h2>Directional links</h2><p id="note"></p><div class="scroll"><table><thead><tr><th>From → To</th><th>Traffic</th><th>Capacity</th><th>Used</th><th>Available</th><th>State</th></tr></thead><tbody id="links"></tbody></table></div></section>
+
 </main>
 <script>
 const recording=null
@@ -148,7 +157,7 @@ let after=false,state
 const key=(a,b)=>[a,b].sort().join('-')
 const suffix=c=>c&&c!=='default'?' · '+c:''
 const pair=r=>r.source_ip+' → '+r.destination_ip+suffix(({46:'interactive',8:'bulk'})[r.dscp])
-const palette=['#1859cf','#b02989','#00806b','#ad5300','#703ac5','#00738f']
+const palette=['#1859cf','#b02989','#00806b','#ad5300','#703ac5','#00738f','#d03f13','#618314','#66354e']
 const inks=new Map()
 let spotlight=null
 function draw(path){
@@ -200,9 +209,9 @@ function draw(path){
   const tracks=[]
   for(const group of lanes.values())group.forEach(({a,b,f},i)=>{
     const [x,y]=pos[a],[u,v]=pos[b],len=Math.hypot(u-x,v-y)
-    const d=(i-(group.length-1)/2)*8*(String(a)<String(b)?1:-1)
+    const d=(i-(group.length-1)/2)*Math.min(8,42/Math.max(1,group.length-1))*(String(a)<String(b)?1:-1)
     const dx=d*(v-y)/len,dy=d*(x-u)/len,color=inks.get(f.id)
-    // Taper lanes into the node centers so even six paths meet the host icon.
+    // Taper lanes into the node centers so even nine paths meet the host icon.
     const track='M'+x+' '+y+' L'+(x+.24*(u-x)+dx)+' '+(y+.24*(v-y)+dy)+
       ' L'+(u-.24*(u-x)+dx)+' '+(v-.24*(v-y)+dy)+' L'+u+' '+v
     tracks.push({track,color,f})
@@ -267,7 +276,7 @@ function metrics(){
     }
     $('stats').append(box)
   }
-  card('Offered traffic',live&&!recording?rateLabel(running.reduce((n,f)=>n+f.rate*1000,0)):'—',recording?'Recorded run':running.length+' of 6 streams active','#89efdb')
+  card('Offered traffic',live&&!recording?rateLabel(running.reduce((n,f)=>n+f.rate*1000,0)):'—',recording?'Recorded run':running.length+' of 9 streams active','#89efdb')
   card('Highest usage',peak?percent(u):'—',label,tint(u),u)
   card(peak&&u===1&&rawLoad(peak)>1?'Above capacity':'Traffic on link',peak?rateLabel(peak.measured_rate_bps):'—',peak?label+' · '+peak.bandwidth_mbps+' Mbps capacity':label,'#205bc0')
   card('Available',peak?rateLabel(free(peak)):'—',peak?label+' · '+high+' congested overall':label,'#5143aa')
@@ -300,7 +309,15 @@ function render(s){
   }
   $('links').replaceChildren()
   $('note').textContent=recording&&after?'Only the initial utilization was recorded. Link states reflect the failure scenario.':'Occupancy stops at 100%. Traffic shows the raw port rate, which can exceed capacity during bursts. Amber starts at 80%, red at 95%. Controller alerts use smoothed samples.'
-  for(const l of [...net.links].sort((a,b)=>(loadOf(b)??-1)-(loadOf(a)??-1))){
+  const ranked=[...net.links].sort((a,b)=>(loadOf(b)??-1)-(loadOf(a)??-1))
+  $('topLinks').replaceChildren(...ranked.filter(measured).slice(0,3).map(l=>{
+    const item=document.createElement('span'),usage=document.createElement('b')
+    usage.style.setProperty('--tone',tint(loadOf(l)))
+    usage.textContent=percent(loadOf(l))
+    item.append('s'+l.source+' → s'+l.destination+' · '+rateLabel(l.measured_rate_bps)+' · ',usage)
+    return item
+  }))
+  for(const l of ranked){
     const row=$('links').insertRow(),u=loadOf(l)
     row.insertCell().textContent='s'+l.source+' → s'+l.destination
     row.insertCell().textContent=u==null?'—':rateLabel(l.measured_rate_bps)
@@ -382,7 +399,7 @@ function showStreams(info){
     }
   }
   $('linkState').textContent=down.length?'Down · '+down.map(k=>'s'+k.replace('-','–s')).join(', '):''
-  $('session').textContent=running.length+'/6 active · '+running.reduce((n,f)=>n+f.rate,0)+' Kbps offered'
+  $('session').textContent=running.length+'/9 active · '+running.reduce((n,f)=>n+f.rate,0)+' Kbps offered'
   $('flows').replaceChildren()
   $('livePaths').replaceChildren()
   for(const f of running){
@@ -419,7 +436,8 @@ function showStreams(info){
     p.textContent='h'+f.src+' → h'+f.dst+suffix(f.service)+' · '+f.state+(f.bps!=null?' · '+Math.round(f.bps/1000)+' Kbps measured':'')
     $('results').append(p)
   }
-  $('start').disabled=running.length>=6
+  $('start').disabled=running.length>=9
+  $('compare').disabled=running.length>7
   $('stop').disabled=!running.length
   if(!running.some(f=>flowPair(f)===pendingRoute))pendingRoute=null
   if(running.length&&!pendingRoute&&!$('routes').value)traceFlow(running[0])
@@ -465,7 +483,7 @@ function studio(s){
     $('compare').onclick=async()=>{
       $('compare').disabled=true
       for(const service of ['interactive','bulk'])if(!await control('start',{service}))break
-      $('compare').disabled=false
+      $('compare').disabled=running.length>7
     }
     $('demo').onclick=async()=>{
       if(running.length){$('feedback').textContent='Stop active streams before starting the preset.';return}
