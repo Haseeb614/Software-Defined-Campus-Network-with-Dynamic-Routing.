@@ -41,11 +41,14 @@ class TrafficManager:
         source, destination = self.network.get(source_name), self.network.get(destination_name)
         if dscp:
             # Prime the class-specific rules before iPerf's UDP handshake.
-            probe = source.popen(["ping", "-Q", str(dscp << 2), "-c", "2", "-i", "0.2",
-                                  "-w", "2", destination.IP()],
-                                 mncmd=["mnexec", "-a", str(source.pid)],
-                                 stdout=-3, stderr=-3)
-            if probe.wait() != 0:
+            for _ in range(3):
+                probe = source.popen(["ping", "-Q", str(dscp << 2), "-c", "1",
+                                      "-w", "1", destination.IP()],
+                                     mncmd=["mnexec", "-a", str(source.pid)],
+                                     stdout=-3, stderr=-3)
+                if probe.wait() == 0:
+                    break
+            else:
                 raise RuntimeError("No reply on the marked path. Check host discovery and links.")
         server_path = self.output_directory / f"{session_id}-server.json"
         client_path = self.output_directory / f"{session_id}-client.json"

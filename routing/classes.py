@@ -13,7 +13,8 @@ def service_path(graph, src, dst, dscp):
         return RouteDecision((src,), 0, name, "same-switch")
     def available(edge):
         capacity = edge["bandwidth_mbps"]
-        return capacity * (1 - min(1, edge.get("smoothed_utilization") or 0))
+        # Ignore tiny variations from discovery frames when breaking ties.
+        return round(capacity * (1 - min(1, edge.get("smoothed_utilization") or 0)), 2)
     try:
         if dscp == 46:
             path = min(tuple(p) for p in nx.all_shortest_paths(graph, src, dst, weight="delay_ms"))
