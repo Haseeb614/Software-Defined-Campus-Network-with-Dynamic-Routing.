@@ -36,9 +36,17 @@ class TrafficManager:
         self.handles: dict[str, list[Any]] = {}
         self._counter = itertools.count(1)
 
-    def start_udp(self, source_name: str, destination_name: str, rate: str, duration: int, port: int) -> TrafficSession:
+    def start_udp(self, source_name: str, destination_name: str, rate: str, duration: int, port: int, dscp: int = 0) -> TrafficSession:
         session_id = f"udp-{next(self._counter)}"
         source, destination = self.network.get(source_name), self.network.get(destination_name)
+        if dscp:
+            # Prime the class-specific rules before iPerf's UDP handshake.
+            probe = source.popen(["ping", "-Q", str(dscp << 2), "-c", "2", "-i", "0.2",
+                                  "-w", "2", destination.IP()],
+                                 mncmd=["mnexec", "-a", str(source.pid)],
+                                 stdout=-3, stderr=-3)
+            if probe.wait() != 0:
+                raise RuntimeError("No reply on the marked path. Check host discovery and links.")
         server_path = self.output_directory / f"{session_id}-server.json"
         client_path = self.output_directory / f"{session_id}-client.json"
         server_handle = server_path.open("w", encoding="utf-8")
@@ -55,7 +63,7 @@ class TrafficManager:
         client = source.popen(
             [
                 "iperf3", "-c", destination.IP(), "-u", "-b", rate, "-t", str(duration),
-                "-p", str(port), "--json",
+                "-p", str(port), "--json", *(["--dscp", str(dscp)] if dscp else []),
             ],
             stdout=client_handle,
             stderr=client_handle,

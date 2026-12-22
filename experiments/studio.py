@@ -7,6 +7,7 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from routing.classes import MARKS
 from experiments.traffic_manager import TrafficManager
 
 SOCKET = "/run/sdn-campus-studio.sock"
@@ -19,6 +20,8 @@ def validate(data):
         for field, limit in [("src", 15), ("dst", 15), ("rate", 5000), ("seconds", 60)]:
             if type(data.get(field)) is not int or not 1 <= data[field] <= limit:
                 raise ValueError("Invalid " + field)
+        if data.get("service", "default") not in tuple(MARKS):
+            raise ValueError("Unknown service")
         if data["src"] == data["dst"]:
             raise ValueError("Choose different hosts")
     if "id" in data and not isinstance(data["id"], str):
@@ -72,14 +75,15 @@ class Streams:
         if data["action"] == "start":
             if len(self.active) >= 6:
                 raise ValueError("Six streams are already running")
-            if any((r["src"], r["dst"]) == (data["src"], data["dst"]) for r in self.active.values()):
+            service = data.get("service", "default")
+            if any((r["src"], r["dst"], r["service"]) == (data["src"], data["dst"], service) for r in self.active.values()):
                 raise ValueError("That pair is running. Choose another pair.")
             used = {r["port"] for r in self.active.values()}
             port = next(p for p in range(5305, 5311) if p not in used)
             session = self.traffic.start_udp("h%d" % data["src"], "h%d" % data["dst"],
-                                             "%dK" % data["rate"], data["seconds"], port)
+                                             "%dK" % data["rate"], data["seconds"], port, dscp=MARKS[service])
             row = {k: data[k] for k in ("src", "dst", "rate", "seconds")}
-            self.active[session.session_id] = dict(row, id=session.session_id, port=port,
+            self.active[session.session_id] = dict(row, service=service, id=session.session_id, port=port,
                                                    state="Running", until=time.time()+data["seconds"])
         return {"state": "Running" if self.active else "Idle",
                 "streams": list(self.active.values()), "history": self.history}

@@ -1,0 +1,44 @@
+{
+  "policy": "baseline",
+  "passed": true,
+  "initial_path": [
+    4,
+    2,
+    8
+  ],
+  "replacement_path": [
+    4,
+    1,
+    2,
+    8
+  ],
+  "failed_link": [
+    "s4",
+    "s2"
+  ],
+  "sent": 600,
+  "received": 593,
+  "loss_percent": 1.1666666666666667,
+  "controller_observed_seconds": 0.34152408900081355,
+  "failure_monotonic": 9211.895486316,
+  "first_new_packet_seconds": 0.015715167000962538,
+  "arrival_gap_seconds": 0.028737238000758225,
+  "payload_bytes": 1000,
+  "interval_ms": 25,
+  "received_bps_by_second": [
+    320000,
+    320000,
+    320000,
+    320000,
+    264000,
+    320000,
+    320000,
+    320000,
+    320000,
+    320000,
+    320000,
+    320000,
+    320000
+  ],
+  "first_window_seconds": -4
+}

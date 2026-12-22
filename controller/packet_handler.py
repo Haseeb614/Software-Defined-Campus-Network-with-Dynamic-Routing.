@@ -116,7 +116,7 @@ class PacketHandler:
             )
 
     def _handle_ipv4(self, message: Any, datagram: ipv4.ipv4) -> None:
-        route = self.routes.ensure_route(datagram.src, datagram.dst)
+        route = self.routes.ensure_route(datagram.src, datagram.dst, dscp=datagram.tos >> 2)
         if route is None:
             return
         reverse = self.routes.ensure_route(datagram.dst, datagram.src, reason="bidirectional-install")

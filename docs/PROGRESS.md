@@ -96,3 +96,7 @@ Final handoff and presentation-ready operation.
 - Congestion-driven rerouting remains unresolved until a complete real iPerf
   evidence file is produced; no success is claimed from the incomplete run.
 - The presentation/report package explicitly labels this limitation and can be regenerated with `scripts/generate_deliverables.ps1`.
+
+## Project 7 traffic classes and failure measurements
+
+See [verification and demo](PROJECT_7.md). Both policies recovered during a live UDP transfer. The studio supports concurrent interactive and bulk streams between the same hosts. In the 16-second h1 to h4 comparison both used s4-s1-s5 and finished at 249.55 and 250.39 Kbps respectively. The VM passed 21 tests. Instructor acceptance of OS-Ken needs confirmation.

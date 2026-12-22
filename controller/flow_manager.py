@@ -84,9 +84,10 @@ class FlowManager:
         source_host: HostAttachment,
         destination_host: HostAttachment,
         old_path: tuple[int, ...] | None = None,
+        dscp: int = 0,
     ) -> tuple[int, list[InstalledRule], float]:
         started = time.monotonic()
-        cookie = self.route_cookie(source_host.ip, destination_host.ip)
+        cookie = self.route_cookie(source_host.ip, destination_host.ip) | (dscp << 32)
         ports = self.ports_for_path(graph, path, source_host, destination_host)
         if any(dpid not in self.state.datapaths for dpid, _, _ in ports):
             raise RuntimeError("a selected switch is no longer connected")
@@ -99,6 +100,7 @@ class FlowManager:
                     "eth_type": ether_types.ETH_TYPE_IP,
                     "ipv4_src": source_host.ip,
                     "ipv4_dst": destination_host.ip,
+                    "ip_dscp": dscp,
                 },
                 out_port,
                 cookie,

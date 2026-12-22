@@ -27,14 +27,14 @@ class StudioTests(unittest.TestCase):
     def test_controls(self):
         data = dict(action="start", src=1, dst=13, rate=940, seconds=20)
         self.assertEqual(validate(data), data)
-        for invalid in [dict(src=13), dict(dst=16), dict(rate=5001), dict(seconds=-1), dict(action="other")]:
+        for invalid in [dict(service="unknown"), dict(src=13), dict(dst=16), dict(rate=5001), dict(seconds=-1), dict(action="other")]:
             with self.assertRaises(ValueError):
                 validate(data | invalid)
 
     def test_concurrent_shared_destination(self):
         traffic = Mock()
         traffic.sessions = {}
-        def launch(src, dst, rate, duration, port):
+        def launch(src, dst, rate, duration, port, dscp=0):
             session = Mock(session_id=src, running=True, started_at=time.monotonic(),
                            output_path="missing.json")
             traffic.sessions[src] = session
@@ -55,4 +55,14 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(len(pool.active), 5)
         pool.handle(dict(action="stop"))
         self.assertFalse(pool.active)
+
+    def test_class_paths(self):
+        from routing.classes import service_path
+        graph = nx.DiGraph()
+        for core, delay, capacity in ((1, 1, 10), (2, 4, 50)):
+            graph.add_edges_from([(4, core), (core, 8)], delay_ms=delay, bandwidth_mbps=capacity)
+        self.assertEqual(service_path(graph, 4, 8, 46).path, (4, 1, 8))
+        self.assertEqual(service_path(graph, 4, 8, 8).path, (4, 2, 8))
+        graph[4][2]["smoothed_utilization"] = 0.95
+        self.assertEqual(service_path(graph, 4, 8, 8).path, (4, 1, 8))
 

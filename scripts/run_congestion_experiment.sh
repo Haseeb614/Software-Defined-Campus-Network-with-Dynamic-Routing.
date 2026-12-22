@@ -21,5 +21,10 @@ for _ in {1..30}; do
   kill -0 "$CONTROLLER_PID" 2>/dev/null || { tail -100 logs/congestion-controller.log; exit 1; }
   sleep 1
 done
+module=experiments.congestion_experiment
+if [[ ${1:-} == --active-failure ]]; then
+  module=experiments.active_failure
+  shift
+fi
 sudo -E env CAMPUS_POLICY="$POLICY" CAMPUS_PROFILE="$CAMPUS_PROFILE" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python \
-  -m experiments.congestion_experiment "$@"
+  -m "$module" "$@"

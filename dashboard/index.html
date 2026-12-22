@@ -23,34 +23,39 @@ text{text-anchor:middle;font-weight:650;font-size:15px;fill:#28415f}
 #studio button{background:#1753b7;color:white}#studio #stop{background:#a53343}
 #studio output{font-weight:650;color:#135c60}#studio svg{height:65px;background:#eef6f9}
 .departments{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-size:12px;color:#29547a}
+main{max-width:1550px;padding:14px 3%}.grid{grid-template-columns:minmax(325px,31%) minmax(0,1fr);align-items:start}
+.grid section:last-child{position:sticky;top:10px}#studio .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}#studio .row:first-child{display:flex;margin:0}
+#studio label{min-width:0}#studio select{padding:7px 4px}#studio button{padding:8px;font-size:13px}#studio #demo,#studio #compare{color:#1753b7;background:#edf4ff}
+article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-wrap:wrap;gap:6px}#livePaths button{font-size:13px;padding:5px 9px}
+@media(max-width:840px){.grid{grid-template-columns:minmax(0,1fr)}.grid section:last-child{grid-row:1;z-index:2;top:0;padding:8px}.grid section:last-child p,.grid section:last-child h2{display:none}#map{max-height:31vh}.departments{font-size:10px}#livePaths{overflow:auto;flex-wrap:nowrap}#livePaths button{white-space:nowrap}}
 </style>
 <header><nav><h1>SDN Campus Network</h1><span id="status">Connecting</span></nav></header>
 <main>
 <div class="row"><h2 id="policy"></h2><div id="controls" hidden><button id="before">Before failure</button> <button id="after">After rerouting</button></div></div>
 <div id="stats"></div>
-<section hidden id="studio">
+<div class="grid"><section hidden id="studio">
 <div class="row"><h2>Traffic lab</h2><output id="session">Connecting</output></div>
 <div class="row">
 <label>Source<select id="src"></select></label><label>Destination<select id="dst"></select></label>
-<label>UDP · Kbps<input type="number" id="rate" min="1" max="5000" value="940"></label>
+<label>Traffic class<select id="service"><option value="default">Use routing mode</option><option value="interactive">Interactive · delay</option><option value="bulk">Bulk · bandwidth</option></select></label><label>UDP · Kbps<input type="number" id="rate" min="1" max="5000" value="940"></label>
 <label>Seconds<input type="number" id="seconds" min="1" max="60" value="20"></label>
-<button id="start">Add stream</button><button id="demo">Start 3 pairs</button><button id="stop">Stop all</button></div>
-<p>Run up to six pairs. The preset sends h1, h4 and h10 to h13 using the rate and duration above. Click a pair to trace its controller path below.</p>
+<button id="start">Add stream</button><button id="compare">Compare classes</button><button id="demo">Start 3 pairs</button><button id="stop">Stop all</button></div>
+<div class="row"><label>Routing mode<select id="mode"><option value="dynamic">Dynamic · load aware</option><option value="baseline">Baseline · fewest hops</option>
+<option value="manual-s1">Manual · via s1</option><option value="manual-s2">Manual · via s2</option><option value="manual-s3">Manual · via s3</option></select></label>
+<button id="apply">Apply routing</button><span id="feedback" role="status"></span></div>
+<p>Compare classes starts two streams on this pair. Marked streams use their own policies. Routing mode applies to unmarked streams.</p>
+</section>
+<section><h2>Campus topology</h2>
+<p><b style="color:#1753b7">Selected</b> · <b style="color:#078978">Other streams</b> · Red indicates failure</p>
+<div id="livePaths"></div><svg id="map" viewBox="0 0 800 385" role="img" aria-label="Campus switches and attached hosts"></svg>
+<div class="departments"><b>Computer Science</b><b>AI Lab</b><b>Administration</b><b>Library</b><b>Data Center</b></div>
+</section>
+</div><section id="sessions" hidden><h2>Active streams</h2><p>Run up to six pairs. The preset sends h1, h4 and h10 to h13 using the rate and duration above. Click a pair to trace its controller path below.</p>
 <div class="scroll"><table><thead><tr><th>Pair</th><th>Offered</th><th>Controller path</th><th>Route reason</th><th>Session</th><th></th></tr></thead><tbody id="flows"></tbody></table></div>
 <details><summary>Recent results</summary><div id="results"></div></details>
 <p id="meter"></p>
 <svg viewBox="0 0 600 65" preserveAspectRatio="none"><polyline id="trace" stroke="#087f70" fill="none" stroke-width="3"/></svg>
-<div class="row"><label>Routing mode<select id="mode"><option value="dynamic">Dynamic · load aware</option><option value="baseline">Baseline · fewest hops</option>
-<option value="manual-s1">Manual · via s1</option><option value="manual-s2">Manual · via s2</option><option value="manual-s3">Manual · via s3</option></select></label>
-<button id="apply">Apply routing</button><span id="feedback" role="status"></span></div>
-<p>Manual mode sends interdepartment traffic through the selected core. If the path fails, the controller uses an available shortest path.</p>
-</section>
-<div class="grid"><section><h2>Campus topology</h2>
-<p>Blue shows the selected path. Teal shows other running streams. Green hosts have been discovered. Dashed red marks a failed link.</p>
-<svg id="map" viewBox="0 0 800 385" role="img" aria-label="Campus switches and attached hosts"></svg>
-<div class="departments"><b>Computer Science</b><b>AI Lab</b><b>Administration</b><b>Library</b><b>Data Center</b></div>
-</section>
-<section><h2>Route explorer</h2><p id="count"></p><select id="routes" aria-label="Select route"></select><div id="path"></div><div id="events"></div></section></div>
+</section><section><h2>Route explorer</h2><p id="count"></p><select id="routes" aria-label="Select route"></select><div id="path"></div><div id="events"></div></section>
 <section><h2>Directional links</h2><p id="note"></p><div class="scroll"><table><thead><tr><th>From → To</th><th>Capacity</th><th>Utilization</th><th>State</th></tr></thead><tbody id="links"></tbody></table></div></section>
 </main>
 <script>
@@ -58,7 +63,8 @@ const recording=null
 const $=id=>document.getElementById(id)
 let after=false,state
 const key=(a,b)=>[a,b].sort().join('-')
-const pair=r=>r.source_ip+' → '+r.destination_ip
+const suffix=c=>c&&c!=='default'?' · '+c:''
+const pair=r=>r.source_ip+' → '+r.destination_ip+suffix(({46:'interactive',8:'bulk'})[r.dscp])
 function draw(path){
   const map=$('map'),net=state.network
   map.replaceChildren()
@@ -102,8 +108,12 @@ function draw(path){
   }
   for(const h of net.hosts){
     const x=pos[h.dpid][0]+(h.port-4)*47
-    line(pos[h.dpid],[x,324],'#afc1d4',2)
-    const color=h.discovered?'#087f70':'#8092a6'
+    const active=running.filter(f=>h.name==='h'+f.src||h.name==='h'+f.dst)
+    const selected=active.some(f=>flowPair(f)===$('routes').value)
+    const accent=selected?'#2165ed':'#078978'
+    line(pos[h.dpid],[x,324],active.length?accent:'#afc1d4',active.length?4:2)
+    if(active.length)shape('rect',{x:x-19,y:309,width:38,height:34,rx:8,fill:'white',stroke:accent,'stroke-width':2})
+    const color=h.discovered?(active.length?accent:'#087f70'):'#8092a6'
     shape('rect',{x:x-14,y:314,width:28,height:19,rx:4,fill:color})
     line([x-8,337],[x+8,337],color,3)
     shape('text',{x,y:359},h.name)
@@ -137,6 +147,10 @@ function render(s){
     select.replaceChildren(...options.map(v=>new Option(v,v)))
     select.dataset.items=JSON.stringify(options)
     if(options.includes(prev))select.value=prev
+  }
+  if(options.includes(pendingRoute)){
+    select.value=pendingRoute
+    pendingRoute=null
   }
   select.hidden=!options.length
   $('count').textContent=recording?'Recorded probe · h1 to h13':options.length+' controller routes'
@@ -179,21 +193,29 @@ function replay(flag){
   }
   render(s)
 }
-let running=[],historyPoints=[],revision=0
-const flowPair=f=>'10.0.0.'+f.src+' → 10.0.0.'+f.dst
+let running=[],historyPoints=[],revision=0,pendingRoute=null
+const flowPair=f=>'10.0.0.'+f.src+' → 10.0.0.'+f.dst+suffix(f.service)
 function traceFlow(f){
-  $('routes').value=flowPair(f)
+  pendingRoute=flowPair(f)
+  $('routes').value=pendingRoute
+  if($('routes').value)pendingRoute=null
   route()
 }
 function showStreams(info){
   running=info.streams
   $('session').textContent=running.length+'/6 active · '+running.reduce((n,f)=>n+f.rate,0)+' Kbps offered'
   $('flows').replaceChildren()
+  $('livePaths').replaceChildren()
   for(const f of running){
     const row=$('flows').insertRow()
     const r=state.active_paths.find(r=>pair(r)===flowPair(f))
     const trace=document.createElement('button')
-    trace.textContent='h'+f.src+' → h'+f.dst
+    trace.textContent='h'+f.src+' → h'+f.dst+suffix(f.service)
+    const chip=document.createElement('button')
+    chip.textContent=trace.textContent+'  •  '+(r?r.path.map(n=>'s'+n).join(' → '):'Learning…')
+    chip.setAttribute('aria-pressed',String($('routes').value===flowPair(f)))
+    chip.onclick=()=>traceFlow(f)
+    $('livePaths').append(chip)
     trace.onclick=()=>traceFlow(f)
     row.insertCell().append(trace)
     row.insertCell().textContent=f.rate+' Kbps'
@@ -208,18 +230,19 @@ function showStreams(info){
   $('results').replaceChildren()
   for(const f of info.history){
     const p=document.createElement('p')
-    p.textContent='h'+f.src+' → h'+f.dst+' · '+f.state+(f.bps!=null?' · '+Math.round(f.bps/1000)+' Kbps measured':'')
+    p.textContent='h'+f.src+' → h'+f.dst+suffix(f.service)+' · '+f.state+(f.bps!=null?' · '+Math.round(f.bps/1000)+' Kbps measured':'')
     $('results').append(p)
   }
   $('start').disabled=running.length>=6
   $('stop').disabled=!running.length
-  if(running.length&&!$('routes').value)traceFlow(running[0])
+  if(!running.some(f=>flowPair(f)===pendingRoute))pendingRoute=null
+  if(running.length&&!pendingRoute&&!$('routes').value)traceFlow(running[0])
   else route()
 }
 async function control(action,extra={}){
   const version=action==='status'?revision:++revision
   try{
-    const body={action,mode:$('mode').value,src:+$('src').value,dst:+$('dst').value,rate:+$('rate').value,seconds:+$('seconds').value,...extra}
+    const body={action,service:$('service').value,mode:$('mode').value,src:+$('src').value,dst:+$('dst').value,rate:+$('rate').value,seconds:+$('seconds').value,...extra}
     const response=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     const info=await response.json()
     if(version!==revision)return
@@ -232,14 +255,20 @@ async function control(action,extra={}){
   }catch(e){$('feedback').textContent=e.message}
 }
 function studio(s){
+  $('sessions').hidden=false
   $('studio').hidden=false
   if(!$('src').options.length){
     for(const id of ['src','dst'])for(const h of [...s.network.hosts].sort((a,b)=>a.port-b.port||a.dpid-b.dpid)){
       $(id).add(new Option(h.name+' · '+h.segment,h.name.slice(1)))
     }
     $('src').value='1'
-    $('dst').value='13'
+    $('dst').value='4'
     $('mode').value=s.controller.active_policy
+    $('compare').onclick=async()=>{
+      $('compare').disabled=true
+      for(const service of ['interactive','bulk'])if(!await control('start',{service}))break
+      $('compare').disabled=false
+    }
     $('demo').onclick=async()=>{
       if(running.length){$('feedback').textContent='Stop active streams before starting the preset.';return}
       $('demo').disabled=true
@@ -269,12 +298,13 @@ async function refresh(){
     studio(s)
     await control('status')
   }catch{
+    $('sessions').hidden=true
     $('studio').hidden=true
     render({controller:{},network:{counts:{},links:[],hosts:[],switches:[]},active_paths:[],messages:['Waiting for a fresh controller update.']})
   }
   setTimeout(refresh,1000)
 }
-$('routes').onchange=route
+$('routes').onchange=()=>{pendingRoute=null;route()}
 $('before').onclick=()=>replay(false)
 $('after').onclick=()=>replay(true)
 if(recording)replay(false)

@@ -9,6 +9,7 @@ from typing import Any
 from controller.flow_manager import FlowManager
 from controller.network_state import NetworkState
 from monitoring.event_store import EventStore
+from routing.classes import service_path
 from routing.policy import RouteDecision, RoutingPolicy
 
 
@@ -24,6 +25,7 @@ class ActiveRoute:
     changed_at: float
     reason: str
     rule_dpids: tuple[int, ...]
+    dscp: int = 0
 
 
 class ActiveRouteManager:
@@ -43,30 +45,31 @@ class ActiveRouteManager:
         self.improvement_threshold = float(dynamic.get("improvement_threshold", 0.15))
         self.cooldown_seconds = float(dynamic.get("cooldown_seconds", 5.0))
         self.max_reroutes = int(dynamic.get("max_reroutes_per_cycle", 4))
-        self.active: dict[tuple[str, str], ActiveRoute] = {}
+        self.active: dict[tuple[str, str, int], ActiveRoute] = {}
 
-    def _decision(self, source_ip: str, destination_ip: str) -> tuple[RouteDecision, Any, Any, Any] | None:
+    def _decision(self, source_ip: str, destination_ip: str, dscp: int) -> tuple[RouteDecision, Any, Any, Any] | None:
         source = self.state.hosts_by_ip.get(source_ip)
         destination = self.state.hosts_by_ip.get(destination_ip)
         if source is None or destination is None:
             return None
         graph = self.state.graph_snapshot()
-        decision = self.policy.calculate(graph, source.dpid, destination.dpid)
+        decision = (service_path(graph, source.dpid, destination.dpid, dscp) if dscp in (46, 8)
+                    else self.policy.calculate(graph, source.dpid, destination.dpid))
         return (decision, graph, source, destination) if decision else None
 
-    def ensure_route(self, source_ip: str, destination_ip: str, reason: str = "new-traffic") -> ActiveRoute | None:
-        selected = self._decision(source_ip, destination_ip)
+    def ensure_route(self, source_ip: str, destination_ip: str, reason: str = "new-traffic", dscp: int = 0) -> ActiveRoute | None:
+        selected = self._decision(source_ip, destination_ip, dscp)
         if selected is None:
             self.events.emit(
                 "route_unreachable", active_policy=self.policy.name, source=source_ip, destination=destination_ip, reason=reason
             )
             return None
         decision, graph, source, destination = selected
-        key = (source_ip, destination_ip)
+        key = (source_ip, destination_ip, dscp)
         previous = self.active.get(key)
         try:
             cookie, rules, install_seconds = self.flow_manager.install_ipv4_path(
-                graph, decision.path, source, destination, previous.path if previous else None
+                graph, decision.path, source, destination, previous.path if previous else None, dscp
             )
         except (KeyError, RuntimeError) as exc:
             self.events.emit(
@@ -79,12 +82,12 @@ class ActiveRouteManager:
             destination_ip,
             decision.path,
             decision.cost,
-            self.policy.name,
+            decision.policy,
             cookie,
             previous.installed_at if previous else now,
             now,
-            reason,
-            tuple(rule.dpid for rule in rules),
+            decision.reason if dscp in (46, 8) else reason,
+            tuple(rule.dpid for rule in rules), dscp,
         )
         self.active[key] = route
         event_type = "route_installed" if previous is None else ("route_refreshed" if previous.path == route.path else "route_changed")
@@ -126,7 +129,12 @@ class ActiveRouteManager:
                 if self.policy.name != "dynamic" or now - current.changed_at < self.cooldown_seconds:
                     continue
                 try:
-                    old_cost = self.policy.path_cost(graph, current.path)
+                    if current.dscp == 8:
+                        spare = min(graph[a][b]["bandwidth_mbps"] * (1-min(1, graph[a][b].get("smoothed_utilization") or 0))
+                                    for a,b in zip(current.path,current.path[1:]))
+                        old_cost = 1/(spare + 0.001)
+                    else:
+                        old_cost = self.policy.path_cost(graph, current.path)
                 except KeyError:
                     old_cost = float("inf")
                 improvement = 1.0 if old_cost == float("inf") else (old_cost - decision.cost) / max(old_cost, 1e-9)
@@ -134,13 +142,13 @@ class ActiveRouteManager:
                     continue
             try:
                 cookie, rules, install_seconds = self.flow_manager.install_ipv4_path(
-                    graph, decision.path, source, destination, current.path
+                    graph, decision.path, source, destination, current.path, current.dscp
                 )
             except (KeyError, RuntimeError):
                 continue
             replacement = ActiveRoute(
-                key[0], key[1], decision.path, decision.cost, self.policy.name, cookie,
-                current.installed_at, time.monotonic(), reason, tuple(rule.dpid for rule in rules),
+                key[0], key[1], decision.path, decision.cost, decision.policy, cookie,
+                current.installed_at, time.monotonic(), reason, tuple(rule.dpid for rule in rules), current.dscp,
             )
             self.active[key] = replacement
             changed += 1
