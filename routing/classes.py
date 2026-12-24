@@ -5,12 +5,16 @@ from routing.policy import RouteDecision
 MARKS = {"default": 0, "interactive": 46, "bulk": 8}
 
 
+# DSCP 46 minimizes configured end-to-end delay. DSCP 8 maximizes the smallest spare bandwidth
+# along the path, so one slow link cannot be hidden by faster links elsewhere.
 def service_path(graph, src, dst, dscp):
     if dscp not in (46, 8):
         raise ValueError("Unsupported service")
     name = "interactive" if dscp == 46 else "bulk"
     if src == dst:
         return RouteDecision((src,), 0, name, "same-switch")
+    # Estimate unused capacity from the smoothed occupancy. Rounding avoids changing a bulk path
+    # over tiny variations in discovery traffic.
     def available(edge):
         capacity = edge["bandwidth_mbps"]
         # Ignore tiny variations from discovery frames when breaking ties.

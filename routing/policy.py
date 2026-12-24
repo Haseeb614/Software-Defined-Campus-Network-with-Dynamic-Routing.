@@ -8,6 +8,8 @@ from typing import Protocol
 import networkx as nx
 
 
+# A policy records the chosen switch sequence, its computed cost, the policy name and a dashboard-
+# friendly explanation.
 @dataclass(frozen=True)
 class RouteDecision:
     path: tuple[int, ...]
@@ -16,6 +18,8 @@ class RouteDecision:
     reason: str
 
 
+# All routing modes expose path selection and path-cost methods so the controller can switch
+# policies independently of flow installation.
 class RoutingPolicy(Protocol):
     name: str
 

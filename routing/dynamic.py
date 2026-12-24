@@ -14,6 +14,8 @@ class DynamicPolicy:
     def __init__(self, config: DynamicCostConfig) -> None:
         self.config = config
 
+    # Build a weighted view of the latest topology. Infinite costs indicate failed or unusable
+    # edges and are omitted from the search graph.
     def _weighted(self, graph: nx.DiGraph) -> nx.DiGraph:
         weighted = nx.DiGraph()
         weighted.add_nodes_from(graph.nodes(data=True))
@@ -23,6 +25,8 @@ class DynamicPolicy:
                 weighted.add_edge(source, destination, weight=cost)
         return weighted
 
+    # Choose the lowest sum of link costs. Lexicographic tie-breaking keeps equal-cost paths
+    # reproducible.
     def calculate(self, graph: nx.DiGraph, source: int, destination: int) -> RouteDecision | None:
         if source == destination:
             return RouteDecision((source,), 0.0, self.name, "same-switch")
@@ -34,5 +38,7 @@ class DynamicPolicy:
             return None
         return RouteDecision(path, self.path_cost(graph, path), self.name, "minimum-live-dynamic-cost")
 
+    # Add the costs of consecutive directed edges to compare the candidate path with the currently
+    # installed path.
     def path_cost(self, graph: nx.DiGraph, path: tuple[int, ...]) -> float:
         return sum(dynamic_link_cost(graph[a][b], self.config) for a, b in zip(path, path[1:]))

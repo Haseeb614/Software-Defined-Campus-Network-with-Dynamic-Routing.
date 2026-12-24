@@ -13,6 +13,8 @@ from routing.classes import service_path
 from routing.policy import RouteDecision, RoutingPolicy
 
 
+# Forward and reverse routes are separate records. DSCP forms part of the route key so different
+# traffic classes can coexist between the same endpoints.
 @dataclass
 class ActiveRoute:
     source_ip: str
@@ -48,6 +50,8 @@ class ActiveRouteManager:
         self.active: dict[tuple[str, str, int], ActiveRoute] = {}
         self.pending: set[tuple[str, str, int]] = set()
 
+    # Resolve host attachments before asking a policy to search the graph. During operator mode
+    # changes, reuse a computed switch path for identical switch pairs and classes.
     def _decision(self, source_ip: str, destination_ip: str, dscp: int, *, graph=None, cache=None) -> tuple[RouteDecision, Any, Any, Any] | None:
         source = self.state.hosts_by_ip.get(source_ip)
         destination = self.state.hosts_by_ip.get(destination_ip)
@@ -65,6 +69,8 @@ class ActiveRouteManager:
                 cache[pair] = decision
         return (decision, graph, source, destination) if decision else None
 
+    # Build the path, install its rules and update the software record only after successful
+    # installation. Keep the original installation time when replacing an existing route.
     def ensure_route(self, source_ip: str, destination_ip: str, reason: str = "new-traffic", dscp: int = 0) -> ActiveRoute | None:
         selected = self._decision(source_ip, destination_ip, dscp)
         if selected is None:
@@ -114,14 +120,20 @@ class ActiveRouteManager:
         )
         return route
 
+    # When discovery restores an alternative, retry routes that previously had no reachable path.
     def retry_disconnected(self) -> None:
         for src, dst, dscp in list(self.pending):
             self.ensure_route(src, dst, reason="link-restored", dscp=dscp)
 
+    # Update affected routes after congestion, failure or an operator policy change. Cooldown and
+    # a minimum improvement apply to congestion changes, while failed paths must be repaired
+    # immediately.
     def reconsider(self, reason: str, affected_link: tuple[int, int] | None = None, *, failure: bool = False) -> int:
         changed = 0
         now = time.monotonic()
         # Reuse switch paths only within this one operator-requested change.
+        # An operator change can evaluate all host pairs against one graph snapshot. Live
+        # telemetry may change before the next independent operation.
         switching = reason == "operator"
         snapshot = self.state.graph_snapshot() if switching else None
         decisions = {} if switching else None
@@ -160,6 +172,8 @@ class ActiveRouteManager:
                 except KeyError:
                     old_cost = float("inf")
                 improvement = 1.0 if old_cost == float("inf") else (old_cost - decision.cost) / max(old_cost, 1e-9)
+                # A small reduction in cost rarely justifies replacing active flow rules and
+                # risking transient packet disruption.
                 if improvement < self.improvement_threshold:
                     continue
             try:
@@ -181,6 +195,7 @@ class ActiveRouteManager:
             )
         return changed
 
+    # Convert route tuples and dataclasses into the dashboard JSON structure.
     def serialize(self) -> list[dict[str, Any]]:
         values = []
         for route in self.active.values():

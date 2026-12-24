@@ -15,6 +15,8 @@ class BaselinePolicy:
             raise ValueError("link_cost must be positive")
         self.link_cost = float(link_cost)
 
+    # All usable edges have the same cost. Choose a minimum-hop path, resolving equivalent routes
+    # deterministically by switch IDs.
     def calculate(self, graph: nx.DiGraph, source: int, destination: int) -> RouteDecision | None:
         if source == destination:
             return RouteDecision((source,), 0.0, self.name, "same-switch")
@@ -25,6 +27,8 @@ class BaselinePolicy:
             return None
         return RouteDecision(path, self.path_cost(graph, path), self.name, "fixed-cost-shortest-path")
 
+    # Every hop contributes the same configured fixed cost, independent of bandwidth and measured
+    # utilization.
     def path_cost(self, graph: nx.DiGraph, path: tuple[int, ...]) -> float:
         return max(0, len(path) - 1) * self.link_cost
 
