@@ -1,4 +1,102 @@
-# Software-Defined Campus Network with Dynamic Routing
+# Software-Defined Campus Network
+
+![SDN Campus Network](logs/studio-boot.png)
+
+An educational software-defined campus network laboratory built with Mininet,
+Open vSwitch, OpenFlow 1.3, OS-Ken, NetworkX, iPerf3, and a dependency-light
+web dashboard. The project models a four-department campus with seven switches
+and fifteen hosts, then compares fixed shortest-path routing with a telemetry-
+aware dynamic policy.
+
+![Network startup evidence](logs/boot.png)
+
+## Highlights
+
+- Live topology view with 7 switches, 15 hosts, 30 physical links, and 30 directed switch links
+- Baseline, dynamic load-aware, and manual routing policies
+- Per-stream UDP and TCP traffic generation with up to 9 concurrent streams
+- Service-aware routing for interactive and bulk traffic classes
+- Link failure and restoration controls with route recovery
+- Directional utilization, available capacity, congestion state, and active-path telemetry
+- Reproducible congestion, concurrency, failure, and TCP/UDP experiments
+- One-click Windows launchers and an Ubuntu VirtualBox laboratory environment
+
+## Architecture
+
+The controller receives OpenFlow events from Open vSwitch, learns host locations,
+collects port counters, calculates directional utilization, and installs paths.
+The dynamic policy combines delay, inverse bandwidth, and a smoothed congestion
+penalty. The dashboard reads the controller state through a small local HTTP API.
+
+```text
+Mininet hosts ── Open vSwitch ── OpenFlow 1.3 ── OS-Ken controller
+       │                               │
+       └──── iPerf3 traffic             └── telemetry and route decisions
+                                             │
+                                      Local dashboard
+```
+
+## Quick start
+
+On Windows, double-click `RUN_SDN_PROJECT.bat` from the repository folder. It
+starts the prepared VirtualBox VM, launches the selected policy, forwards the
+dashboard port, and opens:
+
+<http://127.0.0.1:8080/>
+
+For a terminal-driven setup inside the guest:
+
+```bash
+cd ~/SDN-Campus-Network
+source .venv/bin/activate
+./scripts/environment_check.sh
+./scripts/smoke_test.sh
+./scripts/start_project.sh dynamic
+```
+
+Use `RUN_DEMO.bat` for the guided menu and `STOP_SDN_PROJECT.bat` for clean
+shutdown. The dashboard's Traffic Lab can add, start, stop, and compare streams.
+Select a switch link in the topology to fail or restore it and observe path
+recalculation.
+
+## Experiments and evidence
+
+The `experiments/` directory contains the repeatable procedures. Results are
+stored as JSON or JSONL under `results/`, including UDP concurrency, congestion,
+failure recovery, and TCP comparison data. `INSPECT.html` and `OPEN_DEMO.html`
+provide offline inspection pages when the VM is not running.
+
+## Repository layout
+
+| Directory | Purpose |
+| --- | --- |
+| `controller/` | OS-Ken application, discovery, forwarding, and state API |
+| `routing/` | Baseline, dynamic, service-aware, and manual path selection |
+| `monitoring/` | Port counters, utilization, congestion, and event history |
+| `topology/` | Campus profile, link capacities, and validation |
+| `dashboard/` | Local graphical dashboard and HTTP server |
+| `experiments/` | Reproducible traffic and failure experiments |
+| `scripts/` | VM, platform, synchronization, and launch helpers |
+| `tests/` | Unit and integration-level checks |
+
+## Validation
+
+Run the local test suite with:
+
+```bash
+python -B -m unittest discover -s tests
+```
+
+The project has been validated with the dashboard, routing tests, topology
+checks, traffic manager tests, and recorded experiment evidence. See
+`docs/HANDOFF.md` and `docs/PROGRESS.md` for the engineering handoff and
+reproducibility notes.
+
+## License and academic use
+
+This repository is intended for coursework, demonstrations, and controlled
+networking experiments. Do not expose the dashboard or controller directly to
+an untrusted network.
 
 ## Interactive campus
 
@@ -17,7 +115,7 @@ Studio links use 10 Mbps for hosts, 5 Mbps between core switches, 2 Mbps for pri
 The former Library hosts h10, h11 and h12 belong to Computer Science, AI Lab and Administration respectively.
 To test failover, start h1 to h4. Under **Campus topology**, select a switch link on the displayed route and click **Fail link**. Repeat for additional failures. Select a down link to restore it individually or use **Restore all**. Removing all paths interrupts traffic until connectivity returns. Click a colored stream button or line to highlight its path. Click again to show all colors. **Focus map** hides the traffic controls.
 Standard experiments retain their original topology. Only the loopback studio
-accepts bounded traffic controls (up to nine streams, each 1–5000 Kbps, 1–400 seconds).
+accepts bounded traffic controls (up to nine UDP or TCP streams, each 1–5000 Kbps, 1–400 seconds). UDP sends at the requested target rate; TCP uses an iPerf3 pacing target and adapts to network conditions. TCP results show received throughput and retransmissions when reported.
 Open **Directional links** above the topology for the full live table. Its collapsed view shows the busiest directions.
 The offline replay has no traffic controls.
 
