@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Install Mininet, Open vSwitch and Python dependencies in the Ubuntu VM.
 set -Eeuo pipefail
 
 PROJECT_DIR="${1:-$HOME/SDN-Campus-Network}"

@@ -1,3 +1,4 @@
+# Synchronize the working source and configuration into the prepared Ubuntu lab over SSH.
 [CmdletBinding()]
 param(
     [string]$VmUser = 'sdnlab',
@@ -16,6 +17,8 @@ $KnownHostsOption = 'UserKnownHostsFile=configs/ssh/known_hosts'
 
 if (-not (Test-Path -LiteralPath $IdentityFile)) { throw "SSH key not found: $IdentityFile" }
 
+# Prepare only the guest project's source directories. Check the host-key fingerprint before
+# copying.
 $sshArgs = @(
     '-i', $IdentityFile, '-p', $Port,
     '-o', 'StrictHostKeyChecking=yes',
@@ -25,6 +28,8 @@ $sshArgs = @(
 ssh @sshArgs
 if ($LASTEXITCODE -ne 0) { throw 'Unable to create guest project directory.' }
 
+# Transfer the source and configuration required by the guest. Local credentials and measurement
+# outputs stay on the host.
 $scpArgs = @(
     '-i', $IdentityFile, '-P', $Port,
     '-o', 'StrictHostKeyChecking=yes',

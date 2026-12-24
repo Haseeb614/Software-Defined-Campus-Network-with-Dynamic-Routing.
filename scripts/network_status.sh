@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Report switch, controller and runtime status in the guest.
 set -Eeuo pipefail
 echo "Bridges:"
 sudo ovs-vsctl list-br

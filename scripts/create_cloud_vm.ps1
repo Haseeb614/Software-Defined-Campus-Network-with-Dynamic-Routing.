@@ -1,3 +1,4 @@
+# Create the Ubuntu cloud-image VM and configure its local SSH port forward.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string]$OvaPath,

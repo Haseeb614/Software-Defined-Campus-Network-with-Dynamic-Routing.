@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Run the controlled congestion scenario against a clean experimental campus.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export CAMPUS_PROFILE="${CAMPUS_PROFILE:-standard}"

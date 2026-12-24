@@ -1,3 +1,4 @@
+# Build project artifacts from local project sources and measurements.
 [CmdletBinding()]
 param()
 

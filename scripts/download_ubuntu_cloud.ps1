@@ -1,3 +1,4 @@
+# Fetch the Ubuntu cloud image used by the automated guest setup.
 [CmdletBinding()]
 param([string]$Destination = '')
 

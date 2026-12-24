@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Run the validation and performance scenarios under the selected lab profile.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 POLICY="${1:-dynamic}"

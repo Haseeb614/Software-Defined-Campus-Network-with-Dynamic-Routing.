@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Start a minimal functional test of the controller and emulated network.
 set -Eeuo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

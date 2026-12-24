@@ -1,3 +1,4 @@
+# Register and configure the campus VirtualBox guest and its installation media.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string]$IsoPath,

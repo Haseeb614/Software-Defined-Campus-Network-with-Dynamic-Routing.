@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Launch the Mininet topology from the configured campus inventory.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"

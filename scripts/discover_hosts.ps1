@@ -1,3 +1,4 @@
+# Request a Mininet reachability sweep to populate host attachments in the controller.
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'

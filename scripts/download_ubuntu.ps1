@@ -1,3 +1,4 @@
+# Download Ubuntu installation media into the VM artifact directory.
 [CmdletBinding()]
 param(
     [string]$Destination = (Join-Path $env:USERPROFILE 'Downloads\ubuntu-24.04.5-live-server-amd64.iso')
