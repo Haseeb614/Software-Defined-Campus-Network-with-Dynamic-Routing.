@@ -17,7 +17,10 @@ from topology.config_loader import load_yaml
 from topology.topology_validator import validate_topology
 
 
+# Turn configured switches, hosts and links into an emulated Mininet topology.
 class ConfiguredTopology(Topo):
+    # Assign each switch its configured datapath ID. TCLink applies the bandwidth, delay, loss and
+    # queue parameters to the emulated links.
     def build(self, config: dict[str, Any]) -> None:
         defaults = config.get("defaults", {})
         for switch in config["switches"]:
@@ -37,6 +40,8 @@ class ConfiguredTopology(Topo):
             )
 
 
+# Configure Mininet to use Open vSwitch and connect to the existing OS-Ken controller. Leave host
+# ARP resolution enabled for runtime discovery.
 def build_network(config: dict[str, Any], *, wait_connected: bool = True) -> Mininet:
     validate_topology(config)
     controller = config["controller"]
@@ -51,6 +56,8 @@ def build_network(config: dict[str, Any], *, wait_connected: bool = True) -> Min
     )
 
 
+# Write the configured topology and validation counts for comparing the intended and discovered
+# network.
 def export_intended(config: dict[str, Any], destination: Path) -> None:
     payload = {
         "name": config.get("name"),
@@ -64,6 +71,7 @@ def export_intended(config: dict[str, Any], destination: Path) -> None:
     destination.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
+# Choose validation-only, topology export or live emulation from the same configuration loader.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/campus_network.yaml")

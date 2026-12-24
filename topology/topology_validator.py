@@ -19,6 +19,8 @@ def _duplicates(values: list[Any]) -> list[Any]:
     return sorted(value for value, count in Counter(values).items() if count > 1)
 
 
+# Check identifiers, ports and link endpoints before starting Mininet. Reject malformed or
+# disconnected campus graphs early with a configuration error.
 def validate_topology(config: dict[str, Any], *, require_campus: bool = False) -> dict[str, int]:
     errors: list[str] = []
     switches = config.get("switches")

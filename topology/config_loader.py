@@ -12,6 +12,8 @@ class ConfigurationError(ValueError):
     """Raised when a project configuration cannot be used safely."""
 
 
+# Read one project configuration as a mapping and report invalid syntax or structure near its
+# source.
 def load_yaml(path: str | Path) -> dict[str, Any]:
     config_path = Path(path).expanduser().resolve()
     try:
@@ -24,6 +26,8 @@ def load_yaml(path: str | Path) -> dict[str, Any]:
     return value
 
 
+# Derive the chosen topological profile from the base YAML. The studio profile sets small
+# reproducible link capacities and adds alternate paths for the experiments.
 def campus_profile(path):
     import os
     topology = load_yaml(path)
@@ -54,6 +58,8 @@ def campus_profile(path):
     return topology
 
 
+# Load topology, routing and telemetry settings together so the controller uses the same
+# parameters as the current campus profile.
 def project_config(project_root: str | Path) -> dict[str, Any]:
     root = Path(project_root)
     return {
