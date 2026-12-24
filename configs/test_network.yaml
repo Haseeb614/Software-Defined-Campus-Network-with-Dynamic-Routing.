@@ -1,3 +1,5 @@
+# Small topology for smoke tests. Its simple structure helps isolate communication and
+# installation problems.
 version: 1
 name: test-redundant
 controller: {address: 127.0.0.1, port: 6653, openflow: OpenFlow13}

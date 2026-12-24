@@ -1,5 +1,7 @@
 version: 1
 name: campus
+# Switches connect here using OpenFlow 1.3. The controller and emulated network normally share the
+# Ubuntu guest.
 controller:
   address: 127.0.0.1
   port: 6653
@@ -7,6 +9,8 @@ controller:
 defaults:
   loss_percent: 0
   queue_packets: 1000
+# S1-S3 are backbone switches. Access switches attach department hosts and have redundant paths to
+# the core.
 switches:
   - {name: s1, dpid: '0000000000000001', role: core}
   - {name: s2, dpid: '0000000000000002', role: core}
@@ -16,6 +20,7 @@ switches:
   - {name: s6, dpid: '0000000000000006', role: access, segment: administration}
   - {name: s7, dpid: '0000000000000007', role: access, segment: library}
   - {name: s8, dpid: '0000000000000008', role: access, segment: data-center}
+# The controller learns configured MAC/IP identities on host-facing ports from observed traffic.
 hosts:
   - {name: h1,  ip: 10.0.0.1/24,  mac: '02:00:00:00:00:01', segment: computer-science, switch: s4, switch_port: 3}
   - {name: h2,  ip: 10.0.0.2/24,  mac: '02:00:00:00:00:02', segment: computer-science, switch: s4, switch_port: 4}
@@ -32,6 +37,8 @@ hosts:
   - {name: h13, ip: 10.0.0.13/24, mac: '02:00:00:00:00:0d', segment: data-center, switch: s8, switch_port: 3}
   - {name: h14, ip: 10.0.0.14/24, mac: '02:00:00:00:00:0e', segment: data-center, switch: s8, switch_port: 4}
   - {name: h15, ip: 10.0.0.15/24, mac: '02:00:00:00:00:0f', segment: data-center, switch: s8, switch_port: 5}
+# Interface port numbers must match on both Mininet and the controller's intended topology. The
+# studio profile overrides these base capacities for experiments.
 links:
   - {a: s1, a_port: 1, b: s2, b_port: 1, bandwidth_mbps: 100, delay_ms: 2, kind: core}
   - {a: s2, a_port: 2, b: s3, b_port: 1, bandwidth_mbps: 100, delay_ms: 2, kind: core}

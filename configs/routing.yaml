@@ -1,16 +1,22 @@
+# The launcher can override this initial mode through CAMPUS_POLICY.
 active_policy: baseline
 baseline:
   link_cost: 1.0
 dynamic:
+  # Each Dynamic link cost combines hop count, delay, inverse capacity and a smoothed utilization
+  # penalty.
   weights: {hop: 1.0, delay: 0.5, inverse_bandwidth: 0.5, congestion: 4.0}
   reference_delay_ms: 10.0
   reference_bandwidth_mbps: 100.0
   epsilon: 0.05
   stale_penalty: 2.0
+  # Congestion-driven moves need a meaningful cost reduction and a cooldown. Hard link failures
+  # can bypass those stability checks.
   improvement_threshold: 0.15
   cooldown_seconds: 5.0
   max_candidate_paths: 5
   max_reroutes_per_cycle: 4
+# The controller uses timeouts to age unused entries out of each switch's forwarding table.
 flow:
   idle_timeout_seconds: 60
   hard_timeout_seconds: 0

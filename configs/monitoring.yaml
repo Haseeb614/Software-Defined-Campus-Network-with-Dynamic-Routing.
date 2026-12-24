@@ -1,9 +1,14 @@
+# Poll directional OpenFlow transmit counters periodically. Old samples are marked stale when
+# replies stop arriving.
 interval_seconds: 1.0
 telemetry_stale_seconds: 3.5
+# The newest valid utilization sample contributes 40 percent of the smoothed estimate.
 ewma_alpha: 0.4
+# Enter congestion at high load and recover only below a separate lower threshold.
 congestion_threshold: 0.80
 severe_threshold: 0.95
 recovery_threshold: 0.60
+# Require repeated high or low readings so a single transient burst does not change link health.
 confirmation_samples: 3
 recovery_samples: 3
 history_samples: 300
