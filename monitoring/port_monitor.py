@@ -11,6 +11,8 @@ from monitoring.congestion_detector import CongestionDetector
 from monitoring.utilization import CounterSample, calculate_utilization
 
 
+# Save the previous counter, smoothed utilization and clock type for each port so adjacent samples
+# use a consistent time source.
 @dataclass
 class PortHistory:
     sample: CounterSample
@@ -32,6 +34,8 @@ class PortMonitor:
             int(config["recovery_samples"]),
         )
 
+    # Find the directed edge owned by the transmitting port. Compare it with the preceding sample
+    # to compute rate, smooth utilization and check congestion transitions.
     def process(self, dpid: int, port: int, tx_bytes: int, timestamp: float | None = None,
                 *, port_age: float | None = None) -> dict[str, Any] | None:
         now = time.monotonic() if timestamp is None else timestamp
@@ -85,6 +89,8 @@ class PortMonitor:
             "transition": transition,
         }
 
+    # Notify the state and detector about old measurements so outdated counters cannot be
+    # interpreted as current utilization.
     def mark_stale(self, timestamp: float | None = None) -> list[tuple[int, int]]:
         now = time.monotonic() if timestamp is None else timestamp
         stale = self.state.mark_stale(now, self.stale_seconds)
