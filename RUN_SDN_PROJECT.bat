@@ -1,4 +1,5 @@
 @echo off
+rem Start VirtualBox, the guest campus and the local browser dashboard.
 setlocal
 cd /d "%~dp0"
 echo Starting the SDN Campus Network (dynamic policy)...

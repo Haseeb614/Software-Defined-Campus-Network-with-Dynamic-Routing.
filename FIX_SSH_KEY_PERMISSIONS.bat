@@ -1,4 +1,5 @@
 @echo off
+rem Run the local SSH key permission helper before connecting to the Ubuntu lab.
 setlocal
 cd /d "%~dp0"
 set "key=configs\ssh\sdn_campus_ed25519"
