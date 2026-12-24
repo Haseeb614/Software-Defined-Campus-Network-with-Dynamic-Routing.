@@ -1,6 +1,6 @@
-# Software-Defined Campus Network
+# Software-Defined Campus Network with Dynamic Routing
 
-![SDN Campus Network](logs/studio-boot.png)
+![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white) ![OpenFlow 1.3](https://img.shields.io/badge/OpenFlow-1.3-2356A8) ![Mininet](https://img.shields.io/badge/Mininet-2.3-008B83) ![OS-Ken](https://img.shields.io/badge/Controller-OS--Ken-1D3557)
 
 An educational software-defined campus network laboratory built with Mininet,
 Open vSwitch, OpenFlow 1.3, OS-Ken, NetworkX, iPerf3, and a dependency-light
@@ -8,7 +8,9 @@ web dashboard. The project models a four-department campus with seven switches
 and fifteen hosts, then compares fixed shortest-path routing with a telemetry-
 aware dynamic policy.
 
-![Network startup evidence](logs/boot.png)
+![Live dashboard with nine concurrent streams and colored routes](docs/screenshots/nine-streams.jpg)
+
+*Live capture from the campus laboratory, showing nine UDP streams and load-aware routing. The current implementation also supports TCP.*
 
 ## Highlights
 
@@ -36,9 +38,24 @@ Mininet hosts ── Open vSwitch ── OpenFlow 1.3 ── OS-Ken controller
                                       Local dashboard
 ```
 
+The four access switches serve Computer Science (s4), AI Lab (s5), Administration (s6), and the Data Center (s8). Three interconnected core switches (s1–s3) provide redundant paths between departments. Host links are 10 Mbps, core links are 5 Mbps, and access uplinks are shaped to 1 or 2 Mbps to make congestion observable in the laboratory.
+
+See the [system architecture diagrams](docs/architecture/README.md).
+
+## Dashboard gallery
+
+| Live utilization | Service-aware routing |
+| --- | --- |
+| ![Directional utilization and remaining capacity](docs/screenshots/link-utilization.jpg) | ![Interactive and bulk streams use distinct routes](docs/screenshots/service-aware.jpg) |
+| Port-rate telemetry, link occupancy, and available bandwidth. | DSCP-marked streams can follow different paths. |
+
+![Switch link failure controls](docs/screenshots/link-failure.jpg)
+
+*Link failure experiment with s2–s4 down. The remaining network stays visible and links can be restored individually.*
+
 ## Quick start
 
-On Windows, double-click `RUN_SDN_PROJECT.bat` from the repository folder. It
+For a fresh installation, follow the [environment setup guide](docs/ENVIRONMENT.md) to provision an Ubuntu VM, create your own SSH key, install dependencies, and synchronize the project. On Windows, double-click `RUN_SDN_PROJECT.bat` from the repository folder. It
 starts the prepared VirtualBox VM, launches the selected policy, forwards the
 dashboard port, and opens:
 
@@ -51,13 +68,13 @@ cd ~/SDN-Campus-Network
 source .venv/bin/activate
 ./scripts/environment_check.sh
 ./scripts/smoke_test.sh
-./scripts/start_project.sh dynamic
+bash scripts/platform.sh start dynamic 8080
 ```
 
 Use `RUN_DEMO.bat` for the guided menu and `STOP_SDN_PROJECT.bat` for clean
 shutdown. The dashboard's Traffic Lab can add, start, stop, and compare streams.
 Select a switch link in the topology to fail or restore it and observe path
-recalculation.
+recalculation. From a guest terminal, `bash scripts/platform.sh stop` stops the live lab. On a remote VM, forward port 8080 over SSH.
 
 ## Experiments and evidence
 
@@ -65,6 +82,19 @@ The `experiments/` directory contains the repeatable procedures. Results are
 stored as JSON or JSONL under `results/`, including UDP concurrency, congestion,
 failure recovery, and TCP comparison data. `INSPECT.html` and `OPEN_DEMO.html`
 provide offline inspection pages when the VM is not running.
+
+### UDP concurrency comparison
+
+24 measured trials compare fixed shortest-path and dynamic routing at 750 Kbps per sender, with three repetitions per policy and stream count. All senders target the Data Center host h13. Each run sends numbered UDP packets for 12 seconds and measures delivered data at the receiver.
+
+| Concurrent streams | Offered (Mbps) | Baseline received (Mbps) | Dynamic received (Mbps) | Baseline loss | Dynamic loss |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.75 | 0.75 | 0.75 | 0.00% | 0.00% |
+| 3 | 2.25 | 1.04 | 2.14 | 53.85% | 4.85% |
+| 6 | 4.50 | 1.04 | 3.02 | 76.81% | 32.93% |
+| 9 | 6.75 | 1.04 | 4.36 | 84.55% | 35.43% |
+
+At nine streams, the dynamic policy achieved approximately 4.18 times the baseline throughput in this specific controlled workload. The Data Center has 5 Mbps of aggregate uplink capacity, so the 6.75 Mbps offered load still creates packet loss. See the [raw trial records](results/udp-concurrency-comparison.jsonl) and [experiment implementation](experiments/udp_concurrency_compare.py).
 
 ## Repository layout
 
@@ -92,7 +122,7 @@ checks, traffic manager tests, and recorded experiment evidence. See
 `docs/HANDOFF.md` and `docs/PROGRESS.md` for the engineering handoff and
 reproducibility notes.
 
-## License and academic use
+## Academic use
 
 This repository is intended for coursework, demonstrations, and controlled
 networking experiments. Do not expose the dashboard or controller directly to
@@ -160,7 +190,7 @@ Sync the dashboard directory before starting the guest.
 - Python: guest-local `.venv` created with system site packages so Mininet and
   isolated controller dependencies can coexist
 
-## Quick start
+## Reference controller smoke test
 
 From PowerShell in this directory:
 
