@@ -15,6 +15,8 @@ COOKIE_PREFIX = 0xCA4D000000000000
 COOKIE_MASK = 0xFFFF000000000000
 
 
+# Keep the input port, output port and ownership cookie for each switch rule installed for a
+# route.
 @dataclass(frozen=True)
 class InstalledRule:
     dpid: int
@@ -30,11 +32,15 @@ class FlowManager:
         self.idle_timeout = int(flow_config.get("idle_timeout_seconds", 60))
         self.hard_timeout = int(flow_config.get("hard_timeout_seconds", 0))
 
+    # A stable cookie groups rules for the same ordered address pair. Its prefix identifies rules
+    # owned by this application.
     @staticmethod
     def route_cookie(source: str, destination: str) -> int:
         value = zlib.crc32(f"{source}>{destination}".encode("ascii"))
         return COOKIE_PREFIX | value
 
+    # At the edge switches use the host ports. At intermediate switches read the ingress and
+    # egress ports from the neighboring directed graph edges.
     @staticmethod
     def ports_for_path(
         graph: Any,
@@ -49,6 +55,8 @@ class FlowManager:
             ports.append((dpid, in_port, out_port))
         return ports
 
+    # Convert one match-and-output instruction into an OpenFlow 1.3 Flow-Mod sent to the
+    # particular datapath.
     def _add_rule(
         self,
         dpid: int,
@@ -77,6 +85,8 @@ class FlowManager:
             )
         )
 
+    # Install downstream rules first so the initial packet has rules waiting along its path. Match
+    # source IP, destination IP and DSCP, allowing TCP and UDP to use the same forwarding logic.
     def install_ipv4_path(
         self,
         graph: Any,
@@ -92,6 +102,8 @@ class FlowManager:
         if any(dpid not in self.state.datapaths for dpid, _, _ in ports):
             raise RuntimeError("a selected switch is no longer connected")
         rules: list[InstalledRule] = []
+        # Program the destination-side switches before the source switch starts forwarding on the
+        # new path.
         for dpid, in_port, out_port in reversed(ports):
             self._add_rule(
                 dpid,
@@ -109,11 +121,15 @@ class FlowManager:
         for dpid in path:
             datapath = self.state.datapaths[dpid]
             datapath.send_msg(datapath.ofproto_parser.OFPBarrierRequest(datapath))
+        # Remove the same route's cookie only from switches that are no longer part of its
+        # replacement path.
         if old_path:
             for dpid in set(old_path) - set(path):
                 self.delete_cookie(dpid, cookie)
         return cookie, list(reversed(rules)), time.monotonic() - started
 
+    # A short-lived Ethernet match forwards known ARP replies along the selected path without
+    # routing all future broadcasts there.
     def install_arp_path(
         self,
         graph: Any,
@@ -137,6 +153,8 @@ class FlowManager:
                 idle_timeout=10,
             )
 
+    # Delete only the rules carrying the exact cookie. OpenFlow cookie masks prevent removal of
+    # another route's rules.
     def delete_cookie(self, dpid: int, cookie: int) -> None:
         datapath = self.state.datapaths.get(dpid)
         if datapath is None:
@@ -155,6 +173,8 @@ class FlowManager:
             )
         )
 
+    # Use the application's cookie prefix to clean up its flow table entries while leaving
+    # independently installed rules intact.
     def delete_all_owned(self) -> None:
         for datapath in list(self.state.datapaths.values()):
             parser, ofproto = datapath.ofproto_parser, datapath.ofproto
@@ -171,6 +191,8 @@ class FlowManager:
                 )
             )
 
+    # Release the first packet at the correct output port after path installation. Later matching
+    # packets are forwarded by the switch.
     def packet_out(self, message: Any, out_port: int) -> None:
         datapath = message.datapath
         parser, ofproto = datapath.ofproto_parser, datapath.ofproto

@@ -28,9 +28,13 @@ from topology.config_loader import project_config
 from topology.topology_validator import validate_topology
 
 
+# OS-Ken dispatches switch events here. The routing modules choose paths and the flow manager
+# converts each choice into OpenFlow rules.
 class CampusController(app_manager.OSKenApp):
     OFP_VERSIONS = [ofproto_v1_3.OFP_VERSION]
 
+    # Load one topology profile for both discovery validation and route computation. The shared
+    # state holds only the switches and links that the controller has observed.
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         root = Path(os.environ.get("CAMPUS_ROOT", Path.cwd())).resolve()
@@ -73,6 +77,8 @@ class CampusController(app_manager.OSKenApp):
         self.event_store.emit("controller_started", active_policy=policy_name)
         self.monitor_thread = hub.spawn(self._monitor_loop)
 
+    # A priority-zero rule sends unmatched frames to the controller. Installed IPv4 rules have
+    # higher priority, so their packets stay in the switch data plane.
     def _table_miss(self, datapath: Any) -> None:
         parser, ofproto = datapath.ofproto_parser, datapath.ofproto
         datapath.send_msg(parser.OFPSetConfig(datapath, ofproto.OFPC_FRAG_NORMAL, ofproto.OFPCML_NO_BUFFER))
@@ -94,6 +100,8 @@ class CampusController(app_manager.OSKenApp):
             )
         )
 
+    # When a switch connects, register its datapath and install the initial table-miss behavior
+    # before processing host traffic.
     @set_ev_cls(ofp_event.EventOFPSwitchFeatures, CONFIG_DISPATCHER)
     def switch_features(self, event: Any) -> None:
         datapath = event.msg.datapath
@@ -101,6 +109,8 @@ class CampusController(app_manager.OSKenApp):
         self._table_miss(datapath)
         self.event_store.emit("switch_connected", active_policy=self.policy_name, dpid=datapath.id)
 
+    # A disconnected datapath invalidates every path that uses it. Reconsider affected routes
+    # immediately, as for a physical link failure.
     @set_ev_cls(ofp_event.EventOFPStateChange, [MAIN_DISPATCHER, DEAD_DISPATCHER])
     def state_change(self, event: Any) -> None:
         datapath = event.datapath
@@ -111,6 +121,8 @@ class CampusController(app_manager.OSKenApp):
             self.event_store.emit("switch_disconnected", active_policy=self.policy_name, dpid=datapath.id, affected_links=affected)
             self.routes.reconsider("switch-failure", failure=True)
 
+    # OS-Ken learned the directed adjacency from LLDP. Accept it only when the switch IDs and port
+    # numbers match the intended topology.
     @set_ev_cls(topology_event.EventLinkAdd)
     def link_add(self, event: Any) -> None:
         link = link_from_osken(event.link)
@@ -126,6 +138,8 @@ class CampusController(app_manager.OSKenApp):
             destination_port=link.destination_port,
         )
 
+    # Remove one discovered direction from the graph. Mark it failed before recomputing routes so
+    # the path search cannot reuse it.
     @set_ev_cls(topology_event.EventLinkDelete)
     def link_delete(self, event: Any) -> None:
         link = link_from_osken(event.link)
@@ -135,6 +149,8 @@ class CampusController(app_manager.OSKenApp):
             self.event_store.emit("link_failed", active_policy=self.policy_name, affected_links=[edge], reason="lldp-link-delete")
             self.routes.reconsider("link-failure", edge, failure=True)
 
+    # Port-down messages can arrive before LLDP expires. Remove both directed edges attached to
+    # that port so failover can begin promptly.
     @set_ev_cls(ofp_event.EventOFPPortStatus, MAIN_DISPATCHER)
     def port_status(self, event: Any) -> None:
         message = event.msg
@@ -150,6 +166,8 @@ class CampusController(app_manager.OSKenApp):
                 port=message.desc.port_no, affected_links=affected,
             )
 
+    # The switch forwards unmatched packets to this handler. Keep packet parsing and first-packet
+    # forwarding in PacketHandler.
     @set_ev_cls(ofp_event.EventOFPPacketIn, MAIN_DISPATCHER)
     def packet_in(self, event: Any) -> None:
         try:
@@ -157,6 +175,8 @@ class CampusController(app_manager.OSKenApp):
         except Exception:
             self.logger.exception("packet processing failed")
 
+    # Map each transmit counter to one directed link. Congestion policy runs on a confirmed health
+    # transition so isolated spikes do not trigger changes.
     @set_ev_cls(ofp_event.EventOFPPortStatsReply, MAIN_DISPATCHER)
     def port_stats_reply(self, event: Any) -> None:
         dpid = event.msg.datapath.id
@@ -177,9 +197,13 @@ class CampusController(app_manager.OSKenApp):
                     previous_state=previous, new_state=current,
                     utilization=sample["smoothed_utilization"],
                 )
+                # Review routes when the detector confirms a transition. Most telemetry samples
+                # update statistics only.
                 if current in {"congested", "severely_congested"}:
                     self.routes.reconsider("confirmed-congestion", link)
 
+    # Write switch rule-installation errors into the same event log used to trace discovery and
+    # rerouting.
     @set_ev_cls(ofp_event.EventOFPErrorMsg, [CONFIG_DISPATCHER, MAIN_DISPATCHER])
     def openflow_error(self, event: Any) -> None:
         message = event.msg
@@ -188,6 +212,8 @@ class CampusController(app_manager.OSKenApp):
             error_type=message.type, error_code=message.code,
         )
 
+    # Poll counters on a timer and publish controller snapshots for the local dashboard. A
+    # separate request file carries operator policy changes.
     def _monitor_loop(self) -> None:
         studio = os.getenv("CAMPUS_PROFILE") == "studio"
         next_poll = 0.0
@@ -207,6 +233,8 @@ class CampusController(app_manager.OSKenApp):
                 next_poll = time.monotonic() + self.interval
                 for datapath in list(self.state.datapaths.values()):
                     parser = datapath.ofproto_parser
+                    # Request cumulative transmit counters from every connected switch rather than
+                    # inferring load from configured send rates.
                     datapath.send_msg(parser.OFPPortStatsRequest(datapath, 0, datapath.ofproto.OFPP_ANY))
                 for link in self.port_monitor.mark_stale():
                     self.event_store.emit("telemetry_stale", active_policy=self.policy_name, affected_links=[link])

@@ -7,6 +7,8 @@ from os_ken.lib.packet import ethernet, ether_types, packet
 from os_ken.ofproto import ofproto_v1_3
 
 
+# This reference switch is used for basic OpenFlow checks. Campus routing policies live in
+# CampusController and the routing package.
 class CampusReferenceSwitch(app_manager.OSKenApp):
     OFP_VERSIONS = [ofproto_v1_3.OFP_VERSION]
 
@@ -14,6 +16,7 @@ class CampusReferenceSwitch(app_manager.OSKenApp):
         super().__init__(*args, **kwargs)
         self.mac_to_port = {}
 
+    # Represent a match and its actions as a flow-table entry for this switch.
     def add_flow(self, datapath, priority, match, actions, buffer_id=None):
         parser = datapath.ofproto_parser
         instructions = [
@@ -31,6 +34,7 @@ class CampusReferenceSwitch(app_manager.OSKenApp):
             kwargs["buffer_id"] = buffer_id
         datapath.send_msg(parser.OFPFlowMod(**kwargs))
 
+    # Set up the default table-miss behavior when the switch first registers with OS-Ken.
     @set_ev_cls(ofp_event.EventOFPSwitchFeatures, CONFIG_DISPATCHER)
     def switch_features_handler(self, event):
         datapath = event.msg.datapath
@@ -38,6 +42,7 @@ class CampusReferenceSwitch(app_manager.OSKenApp):
         actions = [parser.OFPActionOutput(datapath.ofproto.OFPP_CONTROLLER)]
         self.add_flow(datapath, 0, parser.OFPMatch(), actions)
 
+    # Learn source MAC locations and choose the output port for the reference forwarding behavior.
     @set_ev_cls(ofp_event.EventOFPPacketIn, MAIN_DISPATCHER)
     def packet_in_handler(self, event):
         msg = event.msg

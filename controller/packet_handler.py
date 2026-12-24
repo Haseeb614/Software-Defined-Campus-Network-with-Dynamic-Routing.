@@ -25,6 +25,8 @@ class PacketHandler:
         self.routes = routes
         self.events = events
 
+    # Decode Ethernet and IPv4 or ARP headers. OS-Ken handles LLDP discovery separately, while
+    # this handler learns endpoint locations from host traffic.
     def handle(self, message: Any) -> None:
         frame = packet.Packet(message.data)
         eth = frame.get_protocol(ethernet.ethernet)
@@ -46,6 +48,8 @@ class PacketHandler:
         elif ipv4_packet:
             self._handle_ipv4(message, ipv4_packet)
 
+    # Answer known configured destinations through proxy ARP. Replicate other requests toward host
+    # ports so they cannot circulate around the redundant core.
     def _handle_arp(self, message: Any, eth: ethernet.ethernet, request: arp.arp) -> None:
         source = self.state.hosts_by_mac.get(eth.src.lower())
         target = self.state.hosts_by_ip.get(request.dst_ip)
@@ -68,6 +72,8 @@ class PacketHandler:
         if message.datapath.id == decision.path[0]:
             self.flows.packet_out(message, ports[0][2])
 
+    # Send the requesting host a reply containing the destination's MAC. The reply goes back
+    # through the ingress port.
     def _proxy_arp_reply(self, message: Any, request: arp.arp, target_mac: str) -> None:
         response = packet.Packet()
         response.add_protocol(
@@ -95,6 +101,8 @@ class PacketHandler:
             )
         )
 
+    # Send a copy only to host-facing ports, excluding the original ingress port. This avoids
+    # broadcast loops between switches.
     def _controlled_replication(self, message: Any) -> None:
         source_dpid, source_port = message.datapath.id, message.match["in_port"]
         for dpid, datapath in list(self.state.datapaths.items()):
@@ -115,6 +123,8 @@ class PacketHandler:
                 )
             )
 
+    # The IPv4 traffic byte has six DSCP bits and two ECN bits. Shift out ECN, resolve a forward
+    # path and prepare a reverse path for return traffic such as TCP ACKs.
     def _handle_ipv4(self, message: Any, datagram: ipv4.ipv4) -> None:
         route = self.routes.ensure_route(datagram.src, datagram.dst, dscp=datagram.tos >> 2)
         if route is None:
