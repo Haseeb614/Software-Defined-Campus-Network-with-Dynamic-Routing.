@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Live network view and traffic controls. The browser renders controller snapshots and sends local studio requests. -->
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SDN Campus Dashboard</title>
 <style>
@@ -54,10 +55,10 @@ article{padding:10px 16px}article b{font-size:21px}#livePaths{display:flex;flex-
 #restoreAll{background:#e9f2ff;color:#16499c}
 @media(min-width:841px){
   #studio{padding:10px 16px}
-  .grid:not(.wide) #studio:not([hidden]){display:grid;grid-template-columns:1.5fr 1.5fr 1.3fr 1fr 1fr 1fr;align-items:end;gap:6px 10px}
+  .grid:not(.wide) #studio:not([hidden]){display:grid;grid-template-columns:1.5fr 1.5fr .7fr 1.3fr 1fr 1fr 1fr;align-items:end;gap:6px 10px}
   #studio .row:first-child,#studio p,#feedback:not(:empty){grid-column:1/-1}
   #studio .row:not(:first-child){display:contents}
-  #studio .row:nth-child(3) label{grid-column:4/6}
+  #studio .row:nth-child(3) label{grid-column:4/7}
   #feedback:empty{display:none}
   #studio p{margin:0;font-size:12px}
 }
@@ -125,7 +126,7 @@ main,.grid,.console,#stats{gap:8px}
 <div class="row"><h2>Traffic lab</h2><output id="session">Connecting</output></div>
 <div class="row">
 <label>Source<select id="src"></select></label><label>Destination<select id="dst"></select></label>
-<label>Traffic class<select id="service"><option value="default">Use routing mode</option><option value="interactive">Interactive · delay</option><option value="bulk">Bulk · bandwidth</option></select></label><label>UDP · Kbps<input type="number" id="rate" min="1" max="5000" value="940"></label>
+<label>Protocol<select id="protocol"><option value="udp">UDP</option><option value="tcp">TCP</option></select></label><label>Traffic class<select id="service"><option value="default">Use routing mode</option><option value="interactive">Interactive · delay</option><option value="bulk">Bulk · bandwidth</option></select></label><label>Target Kbps<input type="number" id="rate" min="1" max="5000" value="940"></label>
 <label>Seconds (1–400)<input type="number" id="seconds" min="1" max="400" value="20"></label>
 <button id="start">Add stream</button><button id="compare" title="Start interactive and bulk streams on this pair using their own routing policies">Compare classes</button><button id="demo">Start 3 pairs</button><button id="stop">Stop all</button></div>
 <div class="row"><label>Routing mode<select id="mode"><option value="dynamic">Dynamic · load aware</option><option value="baseline">Baseline · fewest hops</option>
@@ -151,15 +152,20 @@ main,.grid,.console,#stats{gap:8px}
 
 </main>
 <script>
+// A recording supplies offline playback data. A null value enables live controller polling.
 const recording=null
 const $=id=>document.getElementById(id)
 let after=false,state
 const key=(a,b)=>[a,b].sort().join('-')
 const suffix=c=>c&&c!=='default'?' · '+c:''
+// The controller routes by ordered IP pair and DSCP class. TCP and UDP streams with the same class
+// share that path.
 const pair=r=>r.source_ip+' → '+r.destination_ip+suffix(({46:'interactive',8:'bulk'})[r.dscp])
 const palette=['#1859cf','#b02989','#00806b','#ad5300','#703ac5','#00738f','#d03f13','#618314','#66354e']
 const inks=new Map()
 let spotlight=null
+// Render switches and hosts from the controller inventory. Overlay measured links and separate
+// parallel lines for active streams.
 function draw(path){
   const map=$('map'),net=state.network
   map.replaceChildren()
@@ -239,11 +245,13 @@ function draw(path){
     shape('text',{x,y:y+5,style:'fill:white'},'s'+d)
   }
 }
+// Draw the selected controller path and synchronize the route explorer text.
 function route(){
   const path=state.active_paths.find(r=>pair(r)===$('routes').value)?.path||[]
   $('path').textContent=path.map(d=>'s'+d).join(' → ')
   draw(path)
 }
+// Only operational links with fresh counters contribute to utilization metrics.
 const measured=l=>l.operational&&!l.telemetry_stale&&l.measured_rate_bps!=null&&l.bandwidth_mbps>0
 const rawLoad=l=>l.measured_rate_bps/(l.bandwidth_mbps*1e6)
 const loadOf=l=>measured(l)?Math.min(1,rawLoad(l)):null
@@ -251,6 +259,8 @@ const tint=u=>u>=.95?'#c12d46':u>=.8?'#b65b00':'#007d70'
 const free=l=>Math.max(0,l.bandwidth_mbps*1e6-l.measured_rate_bps)
 const rateLabel=v=>v>=1e6?(v/1e6).toFixed(2)+' Mbps':v>=1000?(v/1000).toFixed(1)+' Kbps':Math.round(v)+' bps'
 const percent=u=>(u*100).toFixed(1)+'%'
+// Select the most utilized direction by rate over configured capacity. The offered rate card comes
+// from stream settings.
 function metrics(){
   const net=state.network,c=net.counts,live=state.controller.healthy||recording
   const valid=net.links.filter(measured)
@@ -281,6 +291,8 @@ function metrics(){
   card(peak&&u===1&&rawLoad(peak)>1?'Above capacity':'Traffic on link',peak?rateLabel(peak.measured_rate_bps):'—',peak?label+' · '+peak.bandwidth_mbps+' Mbps capacity':label,'#205bc0')
   card('Available',peak?rateLabel(free(peak)):'—',peak?label+' · '+high+' congested overall':label,'#5143aa')
 }
+// Render a complete snapshot so link state, route selection and counters refer to the same
+// controller timestamp.
 function render(s){
   state=s
   const net=s.network,c=net.counts,live=s.controller.healthy&&!recording
@@ -336,6 +348,7 @@ function render(s){
     status.style.color=!l.operational?'#c12d46':u==null?'#64748b':tint(u)
   }
 }
+// Switch between the captured before and after states without sending any live lab commands.
 function replay(flag){
   after=flag
   const f=recording.failure
@@ -355,17 +368,21 @@ function replay(flag){
 }
 let running=[],historyPoints=[],revision=0,pendingRoute=null
 const flowPair=f=>'10.0.0.'+f.src+' → 10.0.0.'+f.dst+suffix(f.service)
+// Toggle the selected stream overlay and dim other streams so shared links remain easy to read.
 function highlight(f){
   spotlight=spotlight===f.id?null:f.id
   traceFlow(f)
   for(const btn of $('livePaths').children)btn.setAttribute('aria-pressed',String(btn.dataset.id===spotlight))
 }
+// Request the route for the stream's IP pair and traffic class.
 function traceFlow(f){
   pendingRoute=flowPair(f)
   $('routes').value=pendingRoute
   if($('routes').value)pendingRoute=null
   route()
 }
+// Distinguish a pending route from a pair for which the currently discovered graph has no
+// reachable path.
 function missingRoute(f){
   const net=state.network
   const host=id=>net.hosts.find(h=>h.name==='h'+id)?.dpid
@@ -376,6 +393,8 @@ function missingRoute(f){
   }
   return reached.has(host(f.dst))?'Awaiting controller route':'No working path'
 }
+// Render active sessions and history. Match each stream with the controller route and label its
+// protocol.
 function showStreams(info){
   running=info.streams
   if(!running.some(f=>f.id===spotlight))spotlight=null
@@ -406,7 +425,7 @@ function showStreams(info){
     const row=$('flows').insertRow()
     const r=state.active_paths.find(r=>pair(r)===flowPair(f))
     const trace=document.createElement('button')
-    trace.textContent='h'+f.src+' → h'+f.dst+suffix(f.service)
+    trace.textContent='h'+f.src+' → h'+f.dst+' · '+(f.protocol||'udp').toUpperCase()+suffix(f.service)
     const chip=document.createElement('button')
     chip.style.setProperty('--ink',inks.get(f.id))
     chip.textContent=trace.textContent+'  •  '+(r?r.path.map(n=>'s'+n).join(' → '):missingRoute(f))
@@ -433,7 +452,7 @@ function showStreams(info){
   $('results').replaceChildren()
   for(const f of info.history){
     const p=document.createElement('p')
-    p.textContent='h'+f.src+' → h'+f.dst+suffix(f.service)+' · '+f.state+(f.bps!=null?' · '+Math.round(f.bps/1000)+' Kbps measured':'')
+    p.textContent='h'+f.src+' → h'+f.dst+' · '+(f.protocol||'udp').toUpperCase()+suffix(f.service)+' · '+f.state+(f.bps!=null?' · '+Math.round(f.bps/1000)+' Kbps '+(f.protocol==='tcp'?'received':'measured'):'')+(f.retransmits!=null?' · '+f.retransmits+' retransmissions':'')
     $('results').append(p)
   }
   $('start').disabled=running.length>=9
@@ -443,10 +462,12 @@ function showStreams(info){
   if(running.length&&!pendingRoute&&!$('routes').value)traceFlow(running[0])
   else route()
 }
+// Send a bounded traffic or link action to the studio API. Ignore a late response if a newer
+// command changed the screen.
 async function control(action,extra={}){
   const version=action==='status'?revision:++revision
   try{
-    const body={action,service:$('service').value,mode:$('mode').value,src:+$('src').value,dst:+$('dst').value,rate:+$('rate').value,seconds:+$('seconds').value,...extra}
+    const body={action,protocol:$('protocol').value,service:$('service').value,mode:$('mode').value,src:+$('src').value,dst:+$('dst').value,rate:+$('rate').value,seconds:+$('seconds').value,...extra}
     const response=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
     const info=await response.json()
     if(version!==revision)return
@@ -458,6 +479,8 @@ async function control(action,extra={}){
     return true
   }catch(e){$('feedback').textContent=e.message}
 }
+// Populate controls after discovery and wire the start, stop, link and comparison buttons to the
+// same local API.
 function studio(s){
   $('fault').hidden=false
   const edge=$('edge')
@@ -506,6 +529,7 @@ function studio(s){
   $('trace').setAttribute('points',historyPoints.map((v,i)=>[600-(historyPoints.length-1-i)*13,62-v/max*58].join(',')).join(' '))
 }
 let refreshTimer,reading=false,requestedMode=null
+// Schedule the next refresh after the current fetch completes to avoid overlapping state updates.
 function scheduleRefresh(ms){
   clearTimeout(refreshTimer)
   refreshTimer=setTimeout(refresh,ms)
@@ -516,6 +540,7 @@ function finishMode(message){
   $('apply').textContent='Apply routing'
   $('feedback').textContent=message
 }
+// Send the chosen routing mode and wait for a controller snapshot to acknowledge the change.
 async function applyMode(){
   const mode=$('mode').value
   $('mode').disabled=$('apply').disabled=true
@@ -530,6 +555,8 @@ async function applyMode(){
     scheduleRefresh(100)
   }catch(e){finishMode(e.message)}
 }
+// Fetch controller state and stream status periodically. Keep the last valid map visible if a new
+// snapshot is temporarily unavailable.
 async function refresh(){
   if(reading)return
   reading=true

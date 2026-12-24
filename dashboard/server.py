@@ -13,9 +13,13 @@ from urllib.parse import urlparse
 HTML = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
 
 
+# Serve the dashboard, expose controller snapshots and pass validated local traffic commands to
+# the studio worker.
 class DashboardHandler(BaseHTTPRequestHandler):
     state_path: Path
 
+    # Require a local browser origin and bounded JSON input before dispatching a traffic, link or
+    # routing-policy control request.
     def do_POST(self):
         host = self.headers.get("Host")
         if (self.path != "/api/control" or not host or
@@ -49,6 +53,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
+    # Serve the HTML or most recent controller state. An old snapshot signals that the controller
+    # is unavailable or has stopped updating.
     def do_GET(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         if parsed.path == "/":
@@ -78,6 +84,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return
 
 
+# Bind the threaded HTTP server so telemetry reads and browser control requests can be handled
+# independently.
 def serve(state_path: str | Path, host: str = "127.0.0.1", port: int = 8080) -> None:
     DashboardHandler.state_path = Path(state_path).expanduser().resolve()
     server = ThreadingHTTPServer((host, port), DashboardHandler)
@@ -90,6 +98,7 @@ def serve(state_path: str | Path, host: str = "127.0.0.1", port: int = 8080) -> 
         server.server_close()
 
 
+# Read the host, port and state-file arguments for the local dashboard process.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", default="results/runtime-state.json")
