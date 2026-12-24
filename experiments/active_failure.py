@@ -12,6 +12,8 @@ SIZE = 1000
 CLOCK = time.monotonic
 
 
+# The sender embeds sequence numbers and monotonic send timestamps in paced UDP datagrams.
+# Receiver arrivals reveal missing packets and the interruption around a link cut.
 def endpoint(target):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         if target == "receive":
@@ -34,6 +36,8 @@ def endpoint(target):
                 sock.sendto(data, (target, PORT))
 
 
+# Validate the initial path, interrupt its active first hop while sending, then record the new
+# route and receiver-side evidence.
 def run():
     from experiments.phase4_validation import wait_for, route
     from topology.config_loader import load_yaml
@@ -50,10 +54,13 @@ def run():
                  and s["controller"]["active_policy"] == policy, 60, "discovery")
         src, dst = network.get("h1", "h13")
         src.cmd("ping -c 3 -W 2 " + dst.IP())
+        # Read the probe's current forward path from the controller snapshot.
         def path(s):
             return (route(s, src.IP(), dst.IP()) or {}).get("path")
         initial = path(wait_for(runtime, path, 12, "route"))
         with out.with_suffix(".txt").open("w") as log:
+            # Run the sender or receiver inside its Mininet host namespace so its packets use the
+            # emulated links.
             def launch(host, arg):
                 child = host.popen(["python3", "-m", "experiments.active_failure", arg],
                                    mncmd=["mnexec", "-a", str(host.pid)], stdout=log)

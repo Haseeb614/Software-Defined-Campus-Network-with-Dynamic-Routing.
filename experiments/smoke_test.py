@@ -16,6 +16,7 @@ from mininet.node import OVSSwitch, RemoteController
 from mininet.topo import Topo
 
 
+# Build a small Mininet network to check the controller connection and basic packet forwarding.
 class SmokeTopo(Topo):
     def build(self) -> None:
         switch = self.addSwitch("s1", protocols="OpenFlow13")
@@ -23,6 +24,7 @@ class SmokeTopo(Topo):
         self.addLink(self.addHost("h2"), switch)
 
 
+# Start the smoke topology, verify reachability and tear down the temporary network.
 def run() -> dict:
     result_dir = Path("results")
     result_dir.mkdir(exist_ok=True)

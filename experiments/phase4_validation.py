@@ -12,6 +12,7 @@ from topology.config_loader import load_yaml
 from topology.network_builder import build_network
 
 
+# Read the snapshot containing discovered inventory, routes and link utilization.
 def state(path: Path) -> dict:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -19,6 +20,8 @@ def state(path: Path) -> dict:
         return {}
 
 
+# Use a bounded wait so missing telemetry or an unreachable path is reported rather than hanging
+# the run.
 def wait_for(path: Path, predicate, timeout: float, description: str) -> dict:
     deadline = time.monotonic() + timeout
     latest = {}
@@ -30,6 +33,7 @@ def wait_for(path: Path, predicate, timeout: float, description: str) -> dict:
     raise TimeoutError(f"timed out waiting for {description}")
 
 
+# Look up one directed source-to-destination route in the snapshot.
 def route(snapshot: dict, source: str, destination: str) -> dict | None:
     return next(
         (item for item in snapshot.get("active_paths", []) if item["source_ip"] == source and item["destination_ip"] == destination),
@@ -37,6 +41,7 @@ def route(snapshot: dict, source: str, destination: str) -> dict | None:
     )
 
 
+# Record before-and-after paths and check receiver reachability after a controlled link failure.
 def run(config_path: str, state_path: str, output_path: str) -> dict:
     config = load_yaml(config_path)
     runtime = Path(state_path)
@@ -135,6 +140,7 @@ def run(config_path: str, state_path: str, output_path: str) -> dict:
     return report
 
 
+# Run the requested validation and write the structured experiment evidence.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/campus_network.yaml")

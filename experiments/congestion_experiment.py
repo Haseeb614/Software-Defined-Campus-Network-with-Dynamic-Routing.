@@ -16,6 +16,7 @@ from topology.config_loader import campus_profile
 from topology.network_builder import build_network
 
 
+# Read the controller's published runtime snapshot for current paths and link health.
 def read_state(path: Path) -> dict:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -23,6 +24,7 @@ def read_state(path: Path) -> dict:
         return {}
 
 
+# Wait for observable controller evidence before moving to the next experiment step.
 def wait_for(path: Path, predicate, timeout: float, label: str) -> dict:
     deadline = time.monotonic() + timeout
     latest: dict = {}
@@ -34,6 +36,7 @@ def wait_for(path: Path, predicate, timeout: float, label: str) -> dict:
     raise TimeoutError(f"timed out waiting for {label}")
 
 
+# Identify the probe's route by its ordered IP endpoints.
 def find_route(snapshot: dict, source: str, destination: str) -> dict | None:
     return next(
         (
@@ -44,6 +47,7 @@ def find_route(snapshot: dict, source: str, destination: str) -> dict | None:
     )
 
 
+# Extract the packet-loss percentage from the probe output for the result record.
 def parse_loss(path: str) -> float | None:
     try:
         content = Path(path).read_text(encoding="utf-8")
@@ -53,6 +57,8 @@ def parse_loss(path: str) -> float | None:
     return float(match.group(1)) if match else None
 
 
+# Load one bottleneck, observe congestion and route movement, and verify actual packet delivery
+# during the experiment.
 def run(config_path: str, state_path: str, output_path: str, duration: int = 8) -> dict:
     config = campus_profile(config_path)
     profile = os.getenv("CAMPUS_PROFILE", "standard")
@@ -98,6 +104,7 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
         initial_route = find_route(snapshot, source.IP(), destination.IP())
         report["initial_path"] = initial_route["path"]
         report["initial_cost"] = initial_route["cost"]
+        # Inspect the probe's OpenFlow rule to verify which switch output port is being used.
         def probe_rule():
             dump = subprocess.check_output(["ovs-ofctl", "-O", "OpenFlow13", "dump-flows", "s4",
                 "ip,nw_src=10.0.0.1,nw_dst=10.0.0.13"], text=True, timeout=4)
@@ -185,6 +192,7 @@ def run(config_path: str, state_path: str, output_path: str, duration: int = 8) 
     return report
 
 
+# Choose the experiment parameters from the command line and store the evidence under results.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/campus_network.yaml")

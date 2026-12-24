@@ -16,6 +16,7 @@ from topology.config_loader import load_yaml
 from topology.network_builder import build_network
 
 
+# Poll until runtime state provides the evidence required by the next forwarding check.
 def wait_for(predicate: Callable[[], bool], timeout: float, description: str) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -25,6 +26,7 @@ def wait_for(predicate: Callable[[], bool], timeout: float, description: str) ->
     raise TimeoutError(f"timed out waiting for {description}")
 
 
+# Read the controller's current JSON snapshot.
 def load_state(path: Path) -> dict:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -32,6 +34,8 @@ def load_state(path: Path) -> dict:
         return {}
 
 
+# Use Open vSwitch's flow-table inspection to cross-check the controller's routes against
+# installed rules.
 def flow_dump(switches: list[str]) -> tuple[int, str]:
     sections = []
     count = 0
@@ -42,6 +46,7 @@ def flow_dump(switches: list[str]) -> tuple[int, str]:
     return count, "\n".join(sections)
 
 
+# Build a graph from the intended switch links for the reference route calculation.
 def configured_switch_graph(config: dict) -> nx.Graph:
     graph = nx.Graph()
     graph.add_nodes_from(int(item["dpid"], 16) for item in config["switches"])
@@ -52,6 +57,7 @@ def configured_switch_graph(config: dict) -> nx.Graph:
     return graph
 
 
+# Validate observed forwarding paths and switch rule installation against the configured topology.
 def run(config_path: str, state_path: str, output_path: str) -> dict:
     config = load_yaml(config_path)
     runtime_path = Path(state_path)
@@ -174,6 +180,7 @@ def run(config_path: str, state_path: str, output_path: str) -> dict:
     return report
 
 
+# Parse the validation arguments and write the run result.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/campus_network.yaml")

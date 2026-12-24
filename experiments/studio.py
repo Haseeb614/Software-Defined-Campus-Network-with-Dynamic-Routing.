@@ -15,6 +15,8 @@ MAX_STREAMS = 9
 MAX_SECONDS = 400
 
 
+# Check action names, host IDs, transport, rate and duration before a browser request can affect
+# the network.
 def validate(data):
     if not isinstance(data, dict) or data.get("action") not in ("start", "stop", "status", "link"):
         raise ValueError("Unknown action")
@@ -28,6 +30,8 @@ def validate(data):
         for field, limit in [("src", 15), ("dst", 15), ("rate", 5000), ("seconds", MAX_SECONDS)]:
             if type(data.get(field)) is not int or not 1 <= data[field] <= limit:
                 raise ValueError("Invalid " + field)
+        if data.get("protocol", "udp") not in ("udp", "tcp"):
+            raise ValueError("Choose UDP or TCP")
         if data.get("service", "default") not in tuple(MARKS):
             raise ValueError("Unknown service")
         if data["src"] == data["dst"]:
@@ -37,6 +41,7 @@ def validate(data):
     return data
 
 
+# Forward the validated request through a local Unix socket to the worker that owns Mininet.
 def request(data):
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(6)
@@ -46,6 +51,8 @@ def request(data):
         return json.load(client.makefile())
 
 
+# Track active streams and recent results. The worker serializes traffic and link actions against
+# a single Mininet instance.
 class Streams:
     def __init__(self, traffic):
         self.traffic = traffic
@@ -53,16 +60,27 @@ class Streams:
         self.history = []
         self.failed = set()
 
+    # Move the finished stream into bounded history. TCP results use receiver throughput and
+    # optionally retransmission counts. UDP reads the datagram summary.
     def finish(self, sid, state):
         row = self.active.pop(sid)
         row["state"] = state
         try:
             path = Path(self.traffic.sessions[sid].output_path)
-            row["bps"] = json.loads(path.read_text())["end"]["sum"]["bits_per_second"]
+            end = json.loads(path.read_text())["end"]
+            if row.get("protocol", "udp") == "tcp":
+                row["bps"] = end["sum_received"]["bits_per_second"]
+                retransmits = end.get("sum_sent", {}).get("retransmits")
+                if retransmits is not None:
+                    row["retransmits"] = retransmits
+            else:
+                row["bps"] = end["sum"]["bits_per_second"]
         except (OSError, KeyError, ValueError, TypeError):
             pass
         self.history = [row, *self.history[:MAX_STREAMS-1]]
 
+    # Reap finished processes and enforce the configured session duration with a short allowance
+    # for iPerf3 to finish writing output.
     def refresh(self):
         self.traffic.refresh()
         for sid, row in list(self.active.items()):
@@ -72,6 +90,8 @@ class Streams:
             if not session.running:
                 self.finish(sid, "Finished" if session.exit_codes == [0, 0] else "Interrupted")
 
+    # Dispatch start, stop, status and link actions. Reserved ports let simultaneous sessions
+    # target the same destination without binding conflicts.
     def handle(self, data):
         validate(data)
         self.refresh()
@@ -98,19 +118,24 @@ class Streams:
             if len(self.active) >= MAX_STREAMS:
                 raise ValueError(f"Limit of {MAX_STREAMS} streams reached")
             service = data.get("service", "default")
-            if any((r["src"], r["dst"], r["service"]) == (data["src"], data["dst"], service) for r in self.active.values()):
+            protocol = data.get("protocol", "udp")
+            if any((r["src"], r["dst"], r["service"], r.get("protocol", "udp")) ==
+                   (data["src"], data["dst"], service, protocol) for r in self.active.values()):
                 raise ValueError("That pair is running. Choose another pair.")
             used = {r["port"] for r in self.active.values()}
             port = next(p for p in range(5305, 5305 + MAX_STREAMS) if p not in used)
-            session = self.traffic.start_udp("h%d" % data["src"], "h%d" % data["dst"],
-                                             "%dK" % data["rate"], data["seconds"], port, dscp=MARKS[service])
+            launch = self.traffic.start_tcp if protocol == "tcp" else self.traffic.start_udp
+            session = launch("h%d" % data["src"], "h%d" % data["dst"],
+                             "%dK" % data["rate"], data["seconds"], port, dscp=MARKS[service])
             row = {k: data[k] for k in ("src", "dst", "rate", "seconds")}
-            self.active[session.session_id] = dict(row, service=service, id=session.session_id, port=port,
+            self.active[session.session_id] = dict(row, service=service, protocol=protocol, id=session.session_id, port=port,
                                                    state="Running", until=time.time()+data["seconds"])
         return {"state": "Running" if self.active else "Idle",
                 "failed": sorted(self.failed), "streams": list(self.active.values()), "history": self.history}
 
 
+# Create the local studio socket and shut down the worker and traffic processes when the topology
+# exits.
 @contextmanager
 def serve(network):
     done = threading.Event()
@@ -123,6 +148,8 @@ def serve(network):
         server.settimeout(0.4)
         traffic = TrafficManager(network, directory)
 
+        # Process one request at a time and keep session status current between commands. Limit
+        # socket waits so a stalled request cannot block cleanup indefinitely.
         def work():
             streams = Streams(traffic)
             while not done.is_set():

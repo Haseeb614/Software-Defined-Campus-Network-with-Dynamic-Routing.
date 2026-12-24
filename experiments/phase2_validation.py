@@ -16,10 +16,13 @@ from topology.network_builder import build_network
 from topology.topology_validator import validate_topology
 
 
+# Run a diagnostic subprocess and capture its combined output so failures can be included in the
+# validation evidence.
 def command(*args: str) -> str:
     return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT).strip()
 
 
+# Compare observed switches, links and host reachability with the expected campus inventory.
 def validate_runtime(config_path: str, output_path: str) -> dict[str, object]:
     config = load_yaml(config_path)
     intended = validate_topology(config, require_campus=True)
@@ -90,6 +93,7 @@ def validate_runtime(config_path: str, output_path: str) -> dict[str, object]:
     return report
 
 
+# Run the validation and save its checks as reproducible evidence.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/campus_network.yaml")
