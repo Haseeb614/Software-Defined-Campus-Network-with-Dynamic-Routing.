@@ -11,7 +11,11 @@ from topology.config_loader import campus_profile
 from topology.topology_validator import validate_topology
 
 
+# Check traffic controls, supported transports, parallel sessions and class-specific routes
+# without running Mininet.
 class StudioTests(unittest.TestCase):
+    # Track each disabled link separately so restoring one connection leaves other failures
+    # intact.
     def test_multiple_outages(self):
         traffic = Mock()
         traffic.network.get.return_value.connectionsTo.return_value = [(Mock(), Mock())]
@@ -25,6 +29,8 @@ class StudioTests(unittest.TestCase):
             port.isUp.return_value = True
         self.assertEqual(pool.handle(dict(action="link", a=4, b=1, state="up"))["failed"], [(2, 4)])
 
+    # Check the configured department layout and link capacities used by the live studio
+    # experiments.
     @patch.dict(os.environ, CAMPUS_PROFILE="studio")
     def test_expanded_campus(self):
         config = campus_profile("configs/campus_network.yaml")
@@ -56,6 +62,36 @@ class StudioTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate(data | invalid)
 
+    # Allow a TCP and UDP stream to share an address pair and report the TCP receiver's measured
+    # rate.
+    def test_mixed_protocols_and_tcp_results(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        traffic = Mock()
+        traffic.sessions = {}
+        with tempfile.TemporaryDirectory() as directory:
+            result = Path(directory) / "tcp.json"
+            result.write_text(json.dumps({"end": {"sum_sent": {"bits_per_second": 950000, "retransmits": 2},
+                                                    "sum_received": {"bits_per_second": 900000}}}))
+            traffic.start_udp.return_value = traffic.sessions["udp-1"] = Mock(
+                session_id="udp-1", running=True, started_at=time.monotonic())
+            traffic.start_tcp.return_value = traffic.sessions["tcp-2"] = Mock(
+                session_id="tcp-2", running=True, started_at=time.monotonic(), output_path=str(result))
+            pool = Streams(traffic)
+            request = dict(action="start", src=1, dst=13, rate=940, seconds=20)
+            pool.handle(request)
+            reply = pool.handle(dict(request, protocol="tcp"))
+            self.assertEqual([r["protocol"] for r in reply["streams"]], ["udp", "tcp"])
+            traffic.start_tcp.assert_called_once_with("h1", "h13", "940K", 20, 5306, dscp=0)
+            pool.finish("tcp-2", "Finished")
+            self.assertEqual(pool.history[0]["bps"], 900000)
+            self.assertEqual(pool.history[0]["retransmits"], 2)
+            with self.assertRaises(ValueError):
+                validate(dict(request, protocol="icmp"))
+
+    # Give independent flows distinct ports and enforce the nine-session limit for a shared
+    # destination.
     def test_concurrent_shared_destination(self):
         traffic = Mock()
         traffic.sessions = {}
@@ -81,6 +117,8 @@ class StudioTests(unittest.TestCase):
         pool.handle(dict(action="stop"))
         self.assertFalse(pool.active)
 
+    # Verify the delay-minimum interactive path and the spare-bandwidth bulk path on the same
+    # graph.
     def test_class_paths(self):
         from routing.classes import service_path
         graph = nx.DiGraph()

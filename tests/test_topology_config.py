@@ -10,7 +10,11 @@ from topology.topology_validator import validate_topology
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Reject duplicate addresses, duplicate port assignments, unknown endpoints and graphs without
+# valid end-to-end reachability.
 class TopologyValidationTests(unittest.TestCase):
+    # Reload a clean topology for each test so intentionally invalid edits do not leak into later
+    # cases.
     def setUp(self) -> None:
         self.config = load_yaml(ROOT / "configs" / "campus_network.yaml")
 

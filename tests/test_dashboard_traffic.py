@@ -13,7 +13,10 @@ from experiments.traffic_manager import TrafficManager, TrafficSession
 from unittest.mock import Mock
 
 
+# Check the dashboard API contract and ensure traffic primitives track and clean up their
+# subprocesses.
 class DashboardTests(unittest.TestCase):
+    # Both the HTML and JSON endpoints should respond, while old state must be marked unhealthy.
     def test_dashboard_serves_state_and_html(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             state = Path(directory) / "state.json"
@@ -33,6 +36,8 @@ class DashboardTests(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
 
+    # A completed probe should release its file handles without terminating other programs in the
+    # host namespace.
     def test_completed_process_is_reaped_without_namespace_kills(self):
         with tempfile.TemporaryDirectory() as directory:
             network = Mock()
@@ -44,6 +49,27 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(session.exit_codes, [0])
             self.assertFalse(manager.handles)
             network.get.return_value.cmd.assert_not_called()
+
+    # UDP must forward -u to iPerf3. TCP uses the default transport while retaining its configured
+    # pacing rate.
+    def test_iperf_transport_flags(self):
+        with tempfile.TemporaryDirectory() as directory:
+            network = Mock()
+            host = network.get.return_value
+            host.IP.return_value = "10.0.0.13"
+            host.pid = 42
+            host.popen.return_value.poll.return_value = 0
+            manager = TrafficManager(network, directory)
+            tcp = manager.start_tcp("h1", "h13", "940K", 20, 5305)
+            tcp_command = host.popen.call_args.args[0]
+            self.assertEqual(tcp.kind, "tcp")
+            self.assertNotIn("-u", tcp_command)
+            self.assertIn("940K", tcp_command)
+            udp = manager.start_udp("h1", "h13", "940K", 20, 5306)
+            udp_command = host.popen.call_args.args[0]
+            self.assertEqual(udp.kind, "udp")
+            self.assertIn("-u", udp_command)
+            manager.refresh()
 
     def test_traffic_session_records_cleanup_fields(self) -> None:
         session = TrafficSession("udp-1", "udp", "h1", "h2", 5201, "40M", 1.0, "out.json")

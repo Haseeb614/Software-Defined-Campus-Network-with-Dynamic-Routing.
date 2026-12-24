@@ -22,7 +22,11 @@ def edge(utilization: float | None = 0.0, *, operational: bool = True) -> dict[s
     }
 
 
+# Exercise routing policy choices, failure handling and operator-driven policy transitions on
+# small graphs.
 class RoutingTests(unittest.TestCase):
+    # Multiple host pairs attached to the same switch pair should reuse the same route computation
+    # during a policy change.
     def test_mode_change_reuses_switch_decisions(self):
         from unittest.mock import Mock
         from routing.route_manager import ActiveRoute, ActiveRouteManager
@@ -42,6 +46,7 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(routes.active["a", "c", 0].policy, "baseline")
         self.assertEqual(routes.active["b", "c", 46].policy, "interactive")
 
+    # Switch sample timing and counter resets must not create exaggerated rates.
     def test_queued_replies_and_port_reset(self):
         from unittest.mock import Mock
         from monitoring.port_monitor import PortMonitor
@@ -84,7 +89,11 @@ class RoutingTests(unittest.TestCase):
         self.assertIsNone(BaselinePolicy().calculate(nx.DiGraph([(1, 2)]), 2, 1))
 
 
+# Verify rate calculations, handling of counter resets and congestion confirmation logic without a
+# running VM.
 class MonitoringTests(unittest.TestCase):
+    # Validate the byte-to-bit conversion, elapsed-time calculation and weighting of the new
+    # utilization sample.
     def test_directional_utilization_and_ewma(self) -> None:
         result = calculate_utilization(CounterSample(1000, 1.0), CounterSample(6_251_000, 2.0), 100_000_000, 0.4, 0.25)
         self.assertAlmostEqual(result.rate_bps, 50_000_000)
@@ -95,6 +104,8 @@ class MonitoringTests(unittest.TestCase):
         self.assertIsNone(calculate_utilization(CounterSample(100, 2), CounterSample(50, 3), 1_000, 0.4))
         self.assertIsNone(calculate_utilization(CounterSample(100, 2), CounterSample(200, 2), 1_000, 0.4))
 
+    # A link changes state only after the required consecutive samples, with a separate recovery
+    # threshold.
     def test_congestion_confirmation_and_hysteresis(self) -> None:
         detector = CongestionDetector(confirmation_samples=3, recovery_samples=3)
         link = (1, 2)
